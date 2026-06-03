@@ -1,0 +1,13 @@
+{
+  "name": "poker",
+  "version": "1.0.0",
+  "description": "Poker tracker & range chart — single-file web app with an optional zero-dependency SQLite backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}

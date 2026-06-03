@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#15171c">
+<title>Poker Tracker — Silence-Arm</title>
+<style>
+  :root{
+    --bg:#15171c; --panel:#1d2027; --panel2:#252932; --line:#333845;
+    --txt:#e7eaf0; --muted:#9aa3b2;
+    --raise:#e23b3b; --shove:#9b59f0; --call:#27a567; --mixed:#e6b035; --fold:#2b2f38;
+    --green:#27a567; --red:#e23b3b; --blue:#3a6df0; --amber:#e6b035;
+    --foldtxt:#5e6573; --staroff:#3b414e;
+    --headerbg:rgba(21,23,28,.92); --navbg:rgba(24,27,33,.97);
+    --grid:#262b34; --shadow:none;
+    --navh:62px;
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f5f7; --panel:#ffffff; --panel2:#eceef2; --line:#d8dce3;
+    --txt:#1a1d24; --muted:#6b7280;
+    --raise:#d6342f; --shove:#8b46e0; --call:#1f9a5c; --mixed:#c98a10; --fold:#e6e9ee;
+    --green:#1f9a5c; --red:#d6342f; --blue:#2f63e6; --amber:#c98a10;
+    --foldtxt:#9aa1ad; --staroff:#cdd2da;
+    --headerbg:rgba(244,245,247,.92); --navbg:rgba(255,255,255,.97);
+    --grid:#e2e5ea; --shadow:0 1px 3px rgba(20,30,50,.08);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom));}
+  .wrap{max-width:620px; margin:0 auto; padding:10px 12px 24px;}
+
+  /* header */
+  header{position:sticky; top:0; z-index:30; background:var(--headerbg);
+    backdrop-filter:blur(8px); border-bottom:1px solid var(--line);}
+  .hdr{max-width:620px; margin:0 auto; padding:10px 12px; display:flex; align-items:center; gap:8px;}
+  .hdr h1{font-size:16px; margin:0; letter-spacing:.4px; flex:1;}
+  .hdr .who{font-size:11px; color:var(--muted);}
+  .iconbtn{background:var(--panel2); border:1px solid var(--line); color:var(--txt);
+    width:38px; height:38px; border-radius:10px; display:flex; align-items:center;
+    justify-content:center; cursor:pointer;}
+  .iconbtn:active{transform:scale(.94);}
+
+  h2.sec{font-size:15px; margin:6px 2px 12px; letter-spacing:.3px;}
+  .sub{color:var(--muted); font-size:11px;}
+
+  /* cards */
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:var(--shadow);}
+  .card h3{margin:0 0 10px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-weight:700;}
+
+  .statgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:var(--shadow);}
+  .stat .lbl{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px;}
+  .stat .val{font-size:24px; font-weight:800; margin-top:6px; line-height:1;}
+  .pos{color:var(--green);} .neg{color:var(--red);}
+
+  /* bankroll banner */
+  .br-banner{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .br-amount{font-size:34px; font-weight:800; line-height:1;}
+  .br-meta{font-size:12px; color:var(--muted); line-height:1.5;}
+  .stakebadge{font-size:13px; font-weight:800; padding:7px 14px; border-radius:22px; color:#fff; background:var(--blue);}
+
+  table{width:100%; border-collapse:collapse; font-size:12px;}
+  th,td{text-align:right; padding:7px 6px; border-bottom:1px solid var(--line); white-space:nowrap;}
+  th:first-child,td:first-child{text-align:left;}
+  th{color:var(--muted); font-weight:600; font-size:10px; text-transform:uppercase; letter-spacing:.4px;}
+  tr.cur td{background:rgba(58,109,240,.12);}
+  .scrollx{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+
+  /* forms */
+  label.fld{display:block; margin-bottom:11px;}
+  label.fld .lt{display:block; font-size:11px; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px;}
+  input,select,textarea{width:100%; background:var(--panel2); border:1px solid var(--line);
+    color:var(--txt); border-radius:10px; padding:11px 12px; font-size:15px; font-family:inherit;}
+  textarea{min-height:64px; resize:vertical;}
+  input:focus,select:focus,textarea:focus{outline:none; border-color:var(--blue);}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .row3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:7px; width:100%;
+    background:var(--blue); color:#fff; border:none; border-radius:11px; padding:13px;
+    font-size:15px; font-weight:700; cursor:pointer;}
+  .btn:active{transform:scale(.99);} .btn.ghost{background:var(--panel2); border:1px solid var(--line); color:var(--txt);}
+  .btn.danger{background:var(--red);}
+  .btn.sm{width:auto; padding:9px 14px; font-size:13px;}
+  .btnrow{display:flex; gap:10px;}
+
+  /* toggle */
+  .toggle{display:flex; gap:6px;}
+  .toggle .opt{flex:1; text-align:center; padding:11px; border:1px solid var(--line); border-radius:10px;
+    background:var(--panel2); cursor:pointer; font-size:14px; font-weight:600; user-select:none;}
+  .toggle .opt.on{background:var(--blue); border-color:var(--blue); color:#fff;}
+
+  /* stars */
+  .stars{display:flex; gap:6px; font-size:24px;}
+  .stars .st{cursor:pointer; color:var(--staroff);}
+  .stars .st.on{color:var(--mixed);}
+
+  /* list items */
+  .item{background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:9px; overflow:hidden;}
+  .item .top{display:flex; align-items:center; gap:8px; padding:12px; cursor:pointer;}
+  .item .top .grow{flex:1; min-width:0;}
+  .item .tname{font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .item .tmeta{font-size:11px; color:var(--muted); margin-top:3px;}
+  .item .pl{font-weight:800; font-size:15px; text-align:right;}
+  .item .roi{font-size:11px; color:var(--muted); text-align:right;}
+  .item.win{border-left:3px solid var(--green);} .item.loss{border-left:3px solid var(--red);}
+  .item .detail{display:none; padding:0 12px 12px; font-size:13px; line-height:1.6; border-top:1px solid var(--line); margin-top:0;}
+  .item.open .detail{display:block; padding-top:10px;}
+  .item .detail b{color:var(--muted); font-weight:600;}
+  .kv{display:flex; justify-content:space-between; gap:10px; padding:3px 0;}
+
+  .pill{display:inline-block; font-size:10px; font-weight:700; padding:3px 8px; border-radius:12px;
+    background:var(--panel2); border:1px solid var(--line); color:var(--muted);}
+  .chip{display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:10px; color:#fff;}
+
+  /* filters */
+  .filters{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+  .filters select{width:auto; flex:1; min-width:90px; padding:8px 10px; font-size:13px;}
+
+  .empty{color:var(--muted); font-size:13px; text-align:center; padding:22px 10px; line-height:1.6;}
+
+  .addbtn{margin-bottom:14px;}
+  .sess-summary{display:grid; grid-template-columns:repeat(3,1fr); gap:12px 6px;}
+  .ss-item{display:flex; flex-direction:column; gap:3px;}
+  .ss-item span{font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px;}
+  .ss-item b{font-size:17px; font-weight:800; line-height:1;}
+
+  /* range chart (reused) */
+  .group-label{font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:8px 2px 4px;}
+  .tabs{display:flex; flex-wrap:wrap; gap:6px;}
+  .tab{flex:1 1 0; min-width:50px; text-align:center; padding:10px 4px; border-radius:9px;
+    background:var(--panel2); color:var(--txt); border:1px solid var(--line); font-size:13px;
+    font-weight:600; cursor:pointer; user-select:none; transition:.12s;}
+  .tab.active{background:#3a6df0; border-color:#3a6df0; color:#fff;}
+  .stacks .tab{font-size:12px;}
+  .legend{display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:center; margin:12px 0 8px; font-size:11px; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .sw{width:13px; height:13px; border-radius:3px; display:inline-block;}
+  .grid{display:grid; grid-template-columns:repeat(13,1fr); gap:2px; touch-action:manipulation;}
+  .cell{aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+    font-size:clamp(7px,2.3vw,12px); font-weight:600; border-radius:3px; cursor:pointer; color:#0e0f12; line-height:1; overflow:hidden;}
+  .cell.fold{background:var(--fold); color:var(--foldtxt);}
+  .cell.raise{background:var(--raise); color:#fff;}
+  .cell.shove{background:var(--shove); color:#fff;}
+  .cell.call{background:var(--call); color:#fff;}
+  .cell.mixed{background:var(--mixed); color:#1a1300;}
+  .cell.sel{outline:3px solid #fff; outline-offset:-3px; z-index:2;}
+  .guide{margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px;}
+  .guide .gh{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .guide .hand{font-size:24px; font-weight:700;}
+  .badge{font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; color:#fff; text-transform:uppercase; letter-spacing:.5px;}
+  .ctx{color:var(--muted); font-size:12px; margin-left:auto;}
+  .gtext{margin:10px 0 0; font-size:14px; line-height:1.5; color:var(--txt);}
+  .note{margin-top:16px; font-size:11px; color:#6f7787; line-height:1.5; text-align:center;}
+  .pokerwrap{display:flex; justify-content:center; margin:10px 0 4px;}
+  #pokerSVG{width:100%; max-width:340px; height:auto;}
+  .felt{fill:var(--panel); stroke:var(--line); stroke-width:2;}
+  .seat{cursor:pointer;}
+  .seat .seatc{fill:var(--panel2); stroke:var(--line); stroke-width:1.5; transition:.12s;}
+  .seat text{font-size:10px; font-weight:700; fill:var(--txt); pointer-events:none;}
+  .seat.hero .seatc{fill:var(--blue); stroke:var(--blue);}
+  .seat.hero text{fill:#fff;}
+  .dbtn circle{fill:var(--mixed); stroke:#1a1300; stroke-width:1;}
+  .dbtn text{font-size:9px; font-weight:800; fill:#1a1300; pointer-events:none;}
+
+  /* leaks */
+  .leak{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px;}
+  .leak .ln{font-weight:700; font-size:14px;}
+  .leak .ld{font-size:11px; color:var(--muted); margin:3px 0 8px;}
+  .insight{font-size:12px; padding:9px 12px; border-radius:10px; margin-bottom:8px; line-height:1.5;}
+  .insight.good{background:rgba(39,165,103,.13); border:1px solid rgba(39,165,103,.3);}
+  .insight.warn{background:rgba(230,176,53,.13); border:1px solid rgba(230,176,53,.3);}
+
+  /* nav */
+  nav{position:fixed; left:0; right:0; bottom:0; z-index:40; height:calc(var(--navh) + env(safe-area-inset-bottom));
+    padding-bottom:env(safe-area-inset-bottom); background:var(--navbg);
+    backdrop-filter:blur(10px); border-top:1px solid var(--line); display:flex;}
+  nav .nv{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    cursor:pointer; color:var(--muted); font-size:9.5px; font-weight:600; padding-top:6px; user-select:none;}
+  nav .nv.active{color:var(--blue);}
+  nav .nv svg{width:21px; height:21px;}
+
+  /* modal */
+  .modal{position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.6); display:none; align-items:flex-end; justify-content:center;}
+  .modal.show{display:flex;}
+  .sheet{background:var(--panel); width:100%; max-width:620px; border-radius:18px 18px 0 0;
+    padding:18px 16px calc(20px + env(safe-area-inset-bottom)); max-height:88vh; overflow-y:auto; border:1px solid var(--line);}
+  .sheet h3{margin:0 0 14px; font-size:16px;}
+
+  /* toast / fx */
+  #fx{position:fixed; inset:0; pointer-events:none; z-index:80;}
+  .flash{position:fixed; inset:0; opacity:0; z-index:55; pointer-events:none;}
+  .flash.green{background:radial-gradient(circle at center, rgba(39,165,103,.32), transparent 60%); animation:fl .7s ease-out;}
+  .flash.red{background:radial-gradient(circle at center, rgba(226,59,59,.28), transparent 60%); animation:fl .6s ease-out;}
+  @keyframes fl{0%{opacity:0;}25%{opacity:1;}100%{opacity:0;}}
+  .toast{position:fixed; bottom:calc(var(--navh) + 16px); left:50%; transform:translateX(-50%);
+    background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:11px 18px;
+    border-radius:12px; font-size:13px; z-index:90; opacity:0; transition:.25s; white-space:nowrap;}
+  .toast.show{opacity:1;}
+
+  .hide{display:none !important;}
+  canvas{max-width:100%;}
+  .chartbox{position:relative; width:100%;}
+
+  /* layout helpers — plain block on mobile, columns on desktop */
+  .navbrand{display:none;}
+  .deskrow,.deskcol,.formwrap{display:block;}
+  .deskonly{display:none !important;}
+
+  /* ---------------- DESKTOP ---------------- */
+  @media (min-width:820px){
+    body{padding-left:214px; padding-bottom:28px;}
+    .wrap{max-width:1100px; padding:20px 28px 48px;}
+    .hdr{max-width:1100px; padding:15px 28px;}
+    .hdr h1{font-size:18px;}
+
+    nav{top:0; bottom:0; left:0; right:auto; width:214px; height:100vh;
+      flex-direction:column; justify-content:flex-start; align-items:stretch;
+      gap:3px; padding:14px 12px; border-top:none; border-right:1px solid var(--line);}
+    nav .navbrand{display:block; font-size:18px; font-weight:800; letter-spacing:.5px;
+      padding:8px 12px 16px; color:var(--txt);}
+    nav .nv{flex:0 0 auto; flex-direction:row; justify-content:flex-start; gap:13px;
+      padding:11px 14px; border-radius:10px; font-size:13.5px; font-weight:600; padding-top:11px;}
+    nav .nv svg{width:19px; height:19px;}
+    nav .nv.active{background:rgba(58,109,240,.14);}
+
+    .statgrid{grid-template-columns:repeat(4,1fr);}
+    .deskrow{display:flex; gap:18px; align-items:flex-start;}
+    .deskcol{flex:1; min-width:0;}
+    .deskcol.narrow{flex:0 0 400px;}
+    .formwrap{max-width:600px;}
+    #page-log{max-width:780px;}
+    .addbtn{width:auto;}
+    .sess-summary{grid-template-columns:repeat(6,1fr);}
+    .rangerow .range-left{flex:0 0 360px;}
+    .rangerow .range-right{flex:1; min-width:0; max-width:680px;}
+    .toast{left:calc(50% + 107px);}
+    .deskonly{display:flex !important;}
+
+    /* collapsed sidebar */
+    body.nav-collapsed{padding-left:66px;}
+    body.nav-collapsed nav{width:66px; padding:14px 8px; align-items:center;}
+    body.nav-collapsed nav .navbrand{font-size:0; padding:8px 0 16px; text-align:center;}
+    body.nav-collapsed nav .navbrand::before{content:'♠'; font-size:21px;}
+    body.nav-collapsed nav .nv{justify-content:center; gap:0; font-size:0; padding:12px 0;}
+    body.nav-collapsed nav .nv svg{width:21px; height:21px;}
+    body.nav-collapsed .wrap{max-width:1480px;}
+    body.nav-collapsed .hdr{max-width:1480px;}
+    body.nav-collapsed .toast{left:calc(50% + 33px);}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr">
+    <button class="iconbtn deskonly" id="navToggle" aria-label="Toggle menu"><i data-lucide="chevrons-left"></i></button>
+    <h1 id="hdrTitle">Dashboard</h1>
+    <span class="who" id="hdrWho">Silence-Arm</span>
+    <button class="iconbtn" id="themeBtn" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
+    <button class="iconbtn" id="settingsBtn" aria-label="Settings"><i data-lucide="settings"></i></button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ============ DASHBOARD ============ -->
+  <section id="page-dashboard">
+    <div id="monthProgress" class="sub" style="margin:0 2px 12px;"></div>
+    <div class="statgrid" id="statGrid"></div>
+
+    <div class="card">
+      <h3>Bankroll</h3>
+      <div class="br-banner">
+        <div>
+          <div class="br-amount" id="brAmount">$0</div>
+          <div class="br-meta" id="brMeta"></div>
+        </div>
+        <div style="margin-left:auto; text-align:right;">
+          <div class="stakebadge" id="brStake">$1–2</div>
+          <div class="br-meta" id="brMax" style="margin-top:6px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="deskrow">
+    <div class="deskcol">
+    <div class="card">
+      <h3>Profit Curve</h3>
+      <div class="chartbox" style="height:220px"><canvas id="profitChart"></canvas></div>
+      <div class="empty hide" id="profitEmpty">No sessions yet — add your first tournament in the Sessions tab.</div>
+    </div>
+    </div>
+    <div class="deskcol">
+    <div class="card">
+      <h3>Monthly Summary</h3>
+      <div class="scrollx"><table id="monthlyTable"></table></div>
+    </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============ SESSIONS ============ -->
+  <section id="page-log" class="hide">
+    <button class="btn addbtn" id="addSessionBtn"><i data-lucide="plus"></i> Add Session</button>
+    <div class="formwrap hide" id="addSessionForm">
+    <div class="card">
+      <h3>Add Session</h3>
+      <form id="sessionForm">
+        <div class="row2">
+          <label class="fld"><span class="lt">Date</span><input type="date" name="date" required></label>
+          <label class="fld"><span class="lt">Network</span>
+            <select name="network"><option>GG Poker</option><option>PokerStars</option><option>888poker</option><option>Other</option></select>
+          </label>
+        </div>
+        <label class="fld"><span class="lt">Tournament Name</span><input name="name" placeholder="Sunday Fifty Stack" required></label>
+        <div class="row2">
+          <label class="fld"><span class="lt">Buy-in ($)</span><input type="number" name="buyin" step="0.01" inputmode="decimal" required></label>
+          <label class="fld"><span class="lt">Prize Won ($)</span><input type="number" name="prize" step="0.01" inputmode="decimal" value="0"></label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span class="lt">Players</span><input type="number" name="players" inputmode="numeric"></label>
+          <label class="fld"><span class="lt">Finish</span><input type="number" name="finish" inputmode="numeric"></label>
+          <label class="fld"><span class="lt">Peak bb</span><input type="number" name="peakStack" inputmode="numeric"></label>
+        </div>
+        <div class="row2">
+          <label class="fld"><span class="lt">Final Table?</span>
+            <div class="toggle" data-toggle="finalTable">
+              <div class="opt" data-val="false">No</div><div class="opt on" data-val="false"></div>
+            </div>
+          </label>
+          <label class="fld"><span class="lt">Duration (hrs)</span><input type="number" name="duration" step="0.1" inputmode="decimal"></label>
+        </div>
+        <label class="fld"><span class="lt">Session Rating</span>
+          <div class="stars" data-stars="rating"></div>
+        </label>
+        <label class="fld"><span class="lt">Hand history uploaded?</span>
+          <div class="toggle" data-toggle="handHistory"></div>
+        </label>
+        <label class="fld"><span class="lt">Notes</span><textarea name="notes" placeholder="Lost big pot with KJs vs pocket 8s"></textarea></label>
+        <div class="sub" id="sessionCalc" style="margin-bottom:12px;"></div>
+        <button class="btn" type="submit"><i data-lucide="plus"></i> Add Session</button>
+      </form>
+    </div>
+    </div>
+    <div class="filters">
+      <select id="fMonth"><option value="">All months</option></select>
+      <select id="fStake"><option value="">All stakes</option></select>
+      <select id="fNetwork"><option value="">All networks</option></select>
+    </div>
+    <div id="sessionSummary" class="card sess-summary"></div>
+    <div id="sessionList"></div>
+  </section>
+
+  <!-- ============ RANGE CHART ============ -->
+  <section id="page-range" class="hide">
+    <p class="sub" style="text-align:center; margin:0 0 10px;">Tournament opening / defense ranges · tap a hand for guidance</p>
+    <div class="deskrow rangerow">
+    <div class="deskcol range-left">
+      <div class="group-label">Table size</div>
+      <div class="tabs" id="tableTabs"></div>
+      <div class="pokerwrap"><svg id="pokerSVG" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" aria-label="Poker table"></svg></div>
+      <div class="group-label">Position <span id="posFull" class="sub" style="text-transform:none; letter-spacing:0;"></span></div>
+      <div class="tabs" id="posTabs"></div>
+      <div class="group-label">Effective stack</div>
+      <div class="tabs stacks" id="stackTabs"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--raise)"></i>Raise / open</span>
+        <span><i class="sw" style="background:var(--shove)"></i>3bet / shove</span>
+        <span><i class="sw" style="background:var(--call)"></i>Call</span>
+        <span><i class="sw" style="background:var(--mixed)"></i>Mixed</span>
+        <span><i class="sw" style="background:var(--fold)"></i>Fold</span>
+      </div>
+    </div>
+    <div class="deskcol range-right">
+      <div class="grid" id="grid"></div>
+      <div class="guide" id="guide">
+        <div class="empty">Tap any hand on the grid to see how to play it from this position and stack depth.</div>
+      </div>
+    </div>
+    </div>
+    <p class="note">Simplified study reference, not solver-exact output. Adjust for antes, ICM, table dynamics
+    and opponents. Short-stack ranges (≤15bb) are push/fold oriented; BB rows show defense vs a single open/jam.</p>
+  </section>
+
+  <!-- ============ HANDS ============ -->
+  <section id="page-hands" class="hide">
+    <div class="deskrow">
+    <div class="deskcol narrow">
+    <div class="card" id="handSummary" style="display:none;"></div>
+    <div class="card">
+      <h3>Add Hand</h3>
+      <form id="handForm">
+        <div class="row2">
+          <label class="fld"><span class="lt">Date</span><input type="date" name="date" required></label>
+          <label class="fld"><span class="lt">Linked session</span><select name="sessionId" id="handSessionSel"><option value="">— none —</option></select></label>
+        </div>
+        <div class="row2">
+          <label class="fld"><span class="lt">Position</span>
+            <select name="position"><option>UTG</option><option>MP</option><option>CO</option><option>BTN</option><option>SB</option><option>BB</option></select>
+          </label>
+          <label class="fld"><span class="lt">Stack (bb)</span><input type="number" name="stackBB" inputmode="numeric"></label>
+        </div>
+        <div class="row2">
+          <label class="fld"><span class="lt">Hole Cards</span><input name="holeCards" placeholder="AhKd"></label>
+          <label class="fld"><span class="lt">Board</span><input name="board" placeholder="Kc 9h 4d / Ts / 2c"></label>
+        </div>
+        <label class="fld"><span class="lt">Action taken</span><textarea name="action" placeholder="Raised flop, check-called turn, called river shove"></textarea></label>
+        <div class="row2">
+          <label class="fld"><span class="lt">Result</span><select name="result"><option>Won</option><option>Lost</option><option>Split</option></select></label>
+          <label class="fld"><span class="lt">Was it correct?</span><select name="correct"><option>Yes</option><option>No</option><option>Unsure</option></select></label>
+        </div>
+        <label class="fld"><span class="lt">What should have been done</span><textarea name="shouldHaveDone" placeholder="Optional"></textarea></label>
+        <label class="fld"><span class="lt">Leak tag</span>
+          <select name="leakTag">
+            <option>BB Defence</option><option>3-bet Decision</option><option>River Call</option>
+            <option>Bubble Play</option><option>Preflop Range</option><option>Stack Depth Awareness</option><option>Other</option>
+          </select>
+        </label>
+        <button class="btn" type="submit"><i data-lucide="plus"></i> Add Hand</button>
+      </form>
+    </div>
+    </div>
+    <div class="deskcol">
+    <div class="filters">
+      <select id="fLeakTag"><option value="">All leak tags</option></select>
+    </div>
+    <div id="handList"></div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============ LEAKS ============ -->
+  <section id="page-leaks" class="hide">
+    <div class="deskrow">
+    <div class="deskcol">
+    <div class="card">
+      <h3 id="leakWeekLabel">This Week</h3>
+      <div class="sub" style="margin-bottom:12px;">Rate each leak 1–5 (1 = still leaking, 5 = fixed)</div>
+      <div id="leakRater"></div>
+    </div>
+    </div>
+    <div class="deskcol">
+    <div id="leakInsights"></div>
+    <div class="card">
+      <h3>Progress Over Weeks</h3>
+      <div class="chartbox" style="height:280px"><canvas id="leakChart"></canvas></div>
+      <div class="empty hide" id="leakChartEmpty">Rate your leaks for a couple of weeks to see the trend.</div>
+    </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============ BANKROLL ============ -->
+  <section id="page-bankroll" class="hide">
+    <div class="deskrow">
+    <div class="deskcol narrow">
+    <div class="card">
+      <h3>Current State</h3>
+      <div class="br-banner">
+        <div>
+          <div class="br-amount" id="bkAmount">$0</div>
+          <div class="br-meta" id="bkMeta"></div>
+        </div>
+        <div style="margin-left:auto; text-align:right;">
+          <div class="stakebadge" id="bkStake">$1–2</div>
+          <div class="br-meta" id="bkMax" style="margin-top:6px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Add Transaction</h3>
+      <form id="txForm">
+        <div class="row2">
+          <label class="fld"><span class="lt">Date</span><input type="date" name="date" required></label>
+          <label class="fld"><span class="lt">Type</span><select name="type"><option>Deposit</option><option>Withdrawal</option><option>Bonus</option></select></label>
+        </div>
+        <div class="row2">
+          <label class="fld"><span class="lt">Amount ($)</span><input type="number" name="amount" step="0.01" inputmode="decimal" required></label>
+          <label class="fld"><span class="lt">Notes</span><input name="notes"></label>
+        </div>
+        <button class="btn" type="submit"><i data-lucide="plus"></i> Add Transaction</button>
+      </form>
+    </div>
+
+    </div>
+    <div class="deskcol">
+
+    <div class="card">
+      <h3>Ledger</h3>
+      <div class="scrollx"><table id="txTable"></table></div>
+    </div>
+
+    <div class="card">
+      <h3>Bankroll Over Time</h3>
+      <div class="chartbox" style="height:230px"><canvas id="bankrollChart"></canvas></div>
+      <div class="empty hide" id="bankrollEmpty">Add sessions or deposits to chart your bankroll.</div>
+    </div>
+    </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============ NAV ============ -->
+<nav id="nav">
+  <div class="navbrand">♠ Poker</div>
+  <div class="nv active" data-page="dashboard"><i data-lucide="layout-dashboard"></i>Dash</div>
+  <div class="nv" data-page="log"><i data-lucide="list"></i>Sessions</div>
+  <div class="nv" data-page="range"><i data-lucide="grid-3x3"></i>Range</div>
+  <div class="nv" data-page="hands"><i data-lucide="spade"></i>Hands</div>
+  <div class="nv" data-page="leaks"><i data-lucide="trending-up"></i>Leaks</div>
+  <div class="nv" data-page="bankroll"><i data-lucide="wallet"></i>Bankroll</div>
+</nav>
+
+<!-- settings sheet -->
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <h3>Settings</h3>
+    <label class="fld"><span class="lt">Player name</span><input id="setName"></label>
+    <label class="fld"><span class="lt">Start date</span><input type="date" id="setStart"></label>
+    <label class="fld"><span class="lt">Starting bankroll ($)</span><input type="number" id="setBankroll" step="0.01" inputmode="decimal"></label>
+    <label class="fld"><span class="lt">Currency symbol</span><input id="setCurrency" maxlength="3"></label>
+    <button class="btn" id="saveSettings" style="margin-bottom:16px;"><i data-lucide="check"></i> Save</button>
+    <h3 style="font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px;">Backup</h3>
+    <div class="btnrow" style="margin-bottom:10px;">
+      <button class="btn ghost sm" id="exportBtn" style="flex:1;"><i data-lucide="download"></i> Export JSON</button>
+      <button class="btn ghost sm" id="importBtn" style="flex:1;"><i data-lucide="upload"></i> Import JSON</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" class="hide">
+    <button class="btn ghost sm" id="closeSettings" style="width:100%; margin-top:6px;">Close</button>
+  </div>
+</div>
+
+<div class="flash" id="flash"></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+"use strict";
+
+/* ===================================================================
+   STORAGE
+=================================================================== */
+const KEYS = {
+  sessions:'pokerApp_sessions',
+  hands:'pokerApp_hands',
+  leaks:'pokerApp_leakRatings',
+  bankroll:'pokerApp_bankroll',
+  settings:'pokerApp_settings'
+};
+const DEFAULTS = {
+  sessions:[], hands:[], leaks:{},
+  bankroll:{ starting:13, transactions:[] },
+  settings:{ playerName:'Silence-Arm', startDate:'2026-06-01', currency:'USD', theme:'dark', navCollapsed:false }
+};
+const LEAK_DEFS = [
+  ['BB Defence','calling raises too wide out of position'],
+  ['3-bet Decision','calling 3-bets at 15-25bb instead of shoving or folding'],
+  ['River Call Discipline','calling river overbets with one pair'],
+  ['Bubble Aggression','playing too passive near the money bubble'],
+  ['Flop C-bet Consistency','checking flops when range advantage favours betting'],
+  ['Stack-to-Blind Awareness','not adjusting play style as stack depth changes']
+];
+const CUR = { USD:'$', EUR:'€', GBP:'£' };
+
+// When served over http(s) (the SQLite backend), sync to it. Opened as a file:// it
+// stays pure-localStorage and works fully offline.
+const API = (location.protocol === 'http:' || location.protocol === 'https:') ? '' : null;
+
+function load(key){
+  try{ const v = localStorage.getItem(KEYS[key]); return v ? JSON.parse(v) : structuredClone(DEFAULTS[key]); }
+  catch(e){ return structuredClone(DEFAULTS[key]); }
+}
+function save(key,val){
+  localStorage.setItem(KEYS[key], JSON.stringify(val));          // instant local cache / offline copy
+  if(API!==null){                                                // durable copy in SQLite
+    fetch(API+'/api/data/'+key,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(val)}).catch(()=>{});
+  }
+}
+
+let db = {
+  sessions: load('sessions'),
+  hands: load('hands'),
+  leaks: load('leaks'),
+  bankroll: load('bankroll'),
+  settings: load('settings')
+};
+
+/* ===================================================================
+   HELPERS
+=================================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id'+Date.now()+Math.random().toString(16).slice(2));
+function sym(){ return CUR[db.settings.currency] || db.settings.currency || '$'; }
+function money(n){ const v=Number(n)||0; return (v<0?'-':'')+sym()+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function moneyShort(n){ const v=Number(n)||0; return (v<0?'-':'')+sym()+Math.abs(v).toLocaleString(undefined,{maximumFractionDigits:0}); }
+function pct(n){ const v=Number(n)||0; return (v>0?'+':'')+v.toFixed(1)+'%'; }
+function clsNum(n){ return n>0?'pos':(n<0?'neg':''); }
+function fmtDate(d){ const dt=new Date(d+'T00:00:00'); return dt.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); }
+function monthKey(d){ return d.slice(0,7); }
+function monthLabel(k){ const dt=new Date(k+'-01T00:00:00'); return dt.toLocaleDateString(undefined,{month:'short',year:'numeric'}); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+function flash(color){ const f=$('#flash'); f.className='flash '+color; f.style.opacity=''; void f.offsetWidth; f.classList.add(color); setTimeout(()=>f.className='flash',750); }
+
+/* stake recommendation */
+function stakeFor(br){
+  if(br < 100) return '$1–2';
+  if(br < 400) return '$5.50';
+  if(br < 800) return '$10–11';
+  return '$22+';
+}
+function maxBuyin(br){ return Math.max(0, br*0.02); }
+
+/* bankroll = starting + deposits - withdrawals + bonus + prizes - buyins */
+function currentBankroll(){
+  let b = Number(db.bankroll.starting)||0;
+  for(const t of db.bankroll.transactions){
+    const a = Number(t.amount)||0;
+    if(t.type==='Withdrawal') b -= a; else b += a; // Deposit + Bonus add
+  }
+  for(const s of db.sessions){ b += (Number(s.prize)||0) - (Number(s.buyin)||0); }
+  return b;
+}
+
+/* ISO week: returns {key:'2026-W23', start:Date, end:Date, label} */
+function isoWeek(date){
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = (d.getUTCDay()+6)%7;            // Mon=0
+  d.setUTCDate(d.getUTCDate()-day+3);          // nearest Thursday
+  const firstThu = new Date(Date.UTC(d.getUTCFullYear(),0,4));
+  const fday = (firstThu.getUTCDay()+6)%7;
+  firstThu.setUTCDate(firstThu.getUTCDate()-fday+3);
+  const week = 1 + Math.round((d - firstThu)/604800000);
+  const year = d.getUTCFullYear();
+  // Monday of this week:
+  const mon = new Date(date); const md=(mon.getDay()+6)%7; mon.setDate(mon.getDate()-md);
+  const sun = new Date(mon); sun.setDate(sun.getDate()+6);
+  const key = year+'-W'+String(week).padStart(2,'0');
+  const lbl = mon.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' – '+sun.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return { key, start:mon, end:sun, label:lbl };
+}
+function weeksFromStart(){
+  const out=[]; const start=new Date(db.settings.startDate+'T00:00:00'); const now=new Date();
+  // align to Monday
+  let cur=new Date(start); const md=(cur.getDay()+6)%7; cur.setDate(cur.getDate()-md);
+  let guard=0;
+  while(cur<=now && guard<520){ out.push(isoWeek(new Date(cur))); cur.setDate(cur.getDate()+7); guard++; }
+  if(!out.length) out.push(isoWeek(now));
+  return out;
+}
+
+/* ===================================================================
+   ROUTER
+=================================================================== */
+const TITLES={dashboard:'Dashboard',log:'Sessions',range:'Range Chart',hands:'Hand History',leaks:'Leak Tracker',bankroll:'Bankroll'};
+let charts={};
+let currentPage='dashboard';
+function go(page){
+  currentPage=page;
+  $$('section[id^="page-"]').forEach(s=>s.classList.add('hide'));
+  $('#page-'+page).classList.remove('hide');
+  $$('#nav .nv').forEach(n=>n.classList.toggle('active', n.dataset.page===page));
+  $('#hdrTitle').textContent=TITLES[page];
+  window.scrollTo(0,0);
+  if(page==='dashboard') renderDashboard();
+  if(page==='log') renderSessions();
+  if(page==='hands') renderHands();
+  if(page==='leaks') renderLeaks();
+  if(page==='bankroll') renderBankroll();
+}
+$$('#nav .nv').forEach(n=>n.addEventListener('click',()=>go(n.dataset.page)));
+
+/* ===================================================================
+   DASHBOARD
+=================================================================== */
+function sortedSessions(){ return [...db.sessions].sort((a,b)=> a.date===b.date ? 0 : (a.date<b.date?-1:1)); }
+function renderDashboard(){
+  const ss = db.sessions;
+  const profit = ss.reduce((s,x)=>s+(Number(x.profit)||0),0);
+  const buyins = ss.reduce((s,x)=>s+(Number(x.buyin)||0),0);
+  const roi = buyins ? (profit/buyins*100) : 0;
+  const itm = ss.length ? (ss.filter(x=>(Number(x.prize)||0)>0).length/ss.length*100) : 0;
+
+  $('#statGrid').innerHTML = `
+    <div class="stat"><div class="lbl">Net P/L</div><div class="val ${clsNum(profit)}">${money(profit)}</div></div>
+    <div class="stat"><div class="lbl">ROI</div><div class="val ${clsNum(roi)}">${ss.length?pct(roi):'—'}</div></div>
+    <div class="stat"><div class="lbl">Tournaments</div><div class="val">${ss.length}</div></div>
+    <div class="stat"><div class="lbl">ITM Rate</div><div class="val">${ss.length?itm.toFixed(0)+'%':'—'}</div></div>`;
+
+  // month progress
+  const mk = monthKey(todayISO());
+  const mSes = ss.filter(s=>monthKey(s.date)===mk);
+  const mProfit = mSes.reduce((s,x)=>s+(Number(x.profit)||0),0);
+  $('#monthProgress').innerHTML = mSes.length
+    ? `<b style="color:var(--txt)">${monthLabel(mk)}:</b> ${mSes.length} tournament${mSes.length>1?'s':''}, <span class="${clsNum(mProfit)}">${money(mProfit)}</span> so far`
+    : `<b style="color:var(--txt)">${monthLabel(mk)}:</b> no tournaments yet — add one in Sessions.`;
+
+  // bankroll banner
+  const br = currentBankroll();
+  $('#brAmount').textContent = money(br);
+  $('#brAmount').className = 'br-amount '+clsNum(br - (Number(db.bankroll.starting)||0));
+  $('#brMeta').innerHTML = `Started ${fmtDate(db.settings.startDate)} at ${money(db.bankroll.starting)}<br>Lifetime P/L: <span class="${clsNum(profit)}">${money(profit)}</span>`;
+  $('#brStake').textContent = stakeFor(br);
+  $('#brMax').textContent = `2% max buy-in: ${money(maxBuyin(br))}`;
+
+  renderProfitChart();
+  renderMonthly();
+}
+
+function renderProfitChart(){
+  const ss = sortedSessions();
+  $('#profitEmpty').classList.toggle('hide', ss.length>0);
+  if(charts.profit) charts.profit.destroy();
+  if(!ss.length){ return; }
+  let cum=0; const labels=[], data=[];
+  ss.forEach((s,i)=>{ cum+=Number(s.profit)||0; labels.push(i+1); data.push(+cum.toFixed(2)); });
+  charts.profit = new Chart($('#profitChart'),{
+    type:'line',
+    data:{labels,datasets:[{data,borderColor:'#3a6df0',backgroundColor:'rgba(58,109,240,.15)',
+      fill:true,tension:.2,pointRadius:ss.length>40?0:3,pointBackgroundColor:'#3a6df0',borderWidth:2}]},
+    options:baseChartOpts('Tournament #', v=>moneyShort(v))
+  });
+}
+
+function renderMonthly(){
+  const byMonth={};
+  for(const s of db.sessions){
+    const k=monthKey(s.date); (byMonth[k]=byMonth[k]||{n:0,bi:0,pr:0}).n++;
+    byMonth[k].bi+=Number(s.buyin)||0; byMonth[k].pr+=Number(s.prize)||0;
+  }
+  const keys=Object.keys(byMonth).sort();
+  const cur=monthKey(todayISO());
+  let rows = `<tr><th>Month</th><th>T</th><th>Buy-ins</th><th>Prizes</th><th>Profit</th><th>ROI</th></tr>`;
+  if(!keys.length){ rows+=`<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px;">No data yet</td></tr>`; }
+  for(const k of keys){
+    const m=byMonth[k]; const p=m.pr-m.bi; const r=m.bi?(p/m.bi*100):0;
+    rows+=`<tr class="${k===cur?'cur':''}"><td>${monthLabel(k)}</td><td>${m.n}</td><td>${moneyShort(m.bi)}</td><td>${moneyShort(m.pr)}</td><td class="${clsNum(p)}">${money(p)}</td><td class="${clsNum(r)}">${pct(r)}</td></tr>`;
+  }
+  $('#monthlyTable').innerHTML=rows;
+}
+
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function chartTick(){ return cssVar('--muted')||'#9aa3b2'; }
+function chartGrid(){ return cssVar('--grid')||'#262b34'; }
+function baseChartOpts(xTitle, yFmt){
+  const tick=chartTick(), grid=chartGrid();
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>yFmt?yFmt(c.parsed.y):c.parsed.y}}},
+    scales:{
+      x:{title:{display:!!xTitle,text:xTitle,color:tick},ticks:{color:tick,maxTicksLimit:8},grid:{color:grid}},
+      y:{ticks:{color:tick,callback:v=>yFmt?yFmt(v):v},grid:{color:grid}}
+    }
+  };
+}
+
+/* ===================================================================
+   SESSIONS
+=================================================================== */
+const sessionFormState = { rating:3, finalTable:false, handHistory:false };
+
+function initSessionForm(){
+  $('#sessionForm').querySelector('input[name=date]').value = todayISO();
+  // stars
+  const starWrap = $('[data-stars=rating]'); starWrap.innerHTML='';
+  for(let i=1;i<=5;i++){ const s=document.createElement('span'); s.className='st'+(i<=sessionFormState.rating?' on':''); s.textContent='★'; s.dataset.v=i;
+    s.onclick=()=>{ sessionFormState.rating=i; [...starWrap.children].forEach(c=>c.classList.toggle('on', +c.dataset.v<=i)); };
+    starWrap.appendChild(s); }
+  // toggles
+  buildToggle('finalTable'); buildToggle('handHistory');
+}
+function buildToggle(name){
+  const wrap=$(`[data-toggle=${name}]`); wrap.innerHTML='';
+  ['No','Yes'].forEach((lbl,i)=>{ const v=i===1;
+    const o=document.createElement('div'); o.className='opt'+(sessionFormState[name]===v?' on':''); o.textContent=lbl;
+    o.onclick=()=>{ sessionFormState[name]=v; [...wrap.children].forEach((c,ci)=>c.classList.toggle('on',(ci===1)===v)); };
+    wrap.appendChild(o);
+  });
+}
+
+$('#sessionForm').addEventListener('input', updateSessionCalc);
+function updateSessionCalc(){
+  const f=$('#sessionForm'); const bi=parseFloat(f.buyin.value)||0; const pr=parseFloat(f.prize.value)||0;
+  if(!bi){ $('#sessionCalc').textContent=''; return; }
+  const p=pr-bi; const r=bi?(p/bi*100):0;
+  $('#sessionCalc').innerHTML=`Profit/Loss: <b class="${clsNum(p)}">${money(p)}</b> &nbsp;·&nbsp; ROI: <b class="${clsNum(r)}">${pct(r)}</b>`;
+}
+
+$('#sessionForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target;
+  const buyin=parseFloat(f.buyin.value)||0;
+  const prize=parseFloat(f.prize.value)||0;
+  const profit=+(prize-buyin).toFixed(2);
+  const s={
+    id:uid(), date:f.date.value, name:f.name.value.trim()||'Untitled', network:f.network.value,
+    buyin, players:parseInt(f.players.value)||null, finish:parseInt(f.finish.value)||null,
+    prize, finalTable:sessionFormState.finalTable, peakStack:parseInt(f.peakStack.value)||null,
+    rating:sessionFormState.rating, notes:f.notes.value.trim(),
+    handHistory:sessionFormState.handHistory, duration:parseFloat(f.duration.value)||null,
+    profit, roi:buyin?+((profit/buyin*100).toFixed(1)):0
+  };
+  db.sessions.push(s); save('sessions',db.sessions);
+  flash(profit>=0 && prize>0 ? 'green' : (prize===0?'red': (profit>=0?'green':'red')));
+  toast('Session added');
+  f.reset(); sessionFormState.rating=3; sessionFormState.finalTable=false; sessionFormState.handHistory=false;
+  initSessionForm(); $('#sessionCalc').textContent='';
+  rebuildFilters(); renderSessions();
+});
+
+$('#addSessionBtn').onclick=()=>$('#addSessionForm').classList.toggle('hide');
+
+const NETWORKS=["GG Poker","PokerStars","888poker","Other"];
+function rebuildFilters(){
+  const months=[...new Set([monthKey(todayISO()), ...db.sessions.map(s=>monthKey(s.date))])].sort().reverse();
+  const stakes=[...new Set(db.sessions.map(s=>s.buyin))].sort((a,b)=>a-b);
+  const nets=[...new Set([...NETWORKS, ...db.sessions.map(s=>s.network)])];
+  fillSelect('#fMonth','All months', months.map(m=>[m,monthLabel(m)]));
+  fillSelect('#fStake','All stakes', stakes.map(s=>[String(s), money(s)]));
+  fillSelect('#fNetwork','All networks', nets.map(n=>[n,n]));
+  // hands leak filter
+  fillSelect('#fLeakTag','All leak tags', [...new Set(db.hands.map(h=>h.leakTag))].map(t=>[t,t]));
+  // hand session select
+  const sel=$('#handSessionSel'); const prev=sel.value;
+  sel.innerHTML='<option value="">— none —</option>'+sortedSessions().slice().reverse().map(s=>`<option value="${s.id}">${fmtDate(s.date)} · ${escapeHtml(s.name)}</option>`).join('');
+  sel.value=prev;
+}
+function fillSelect(id,allLabel,pairs){
+  const el=$(id); const prev=el.value;
+  el.innerHTML=`<option value="">${allLabel}</option>`+pairs.map(([v,l])=>`<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('');
+  el.value=prev;
+}
+['#fMonth','#fStake','#fNetwork'].forEach(id=>$(id).addEventListener('change',renderSessions));
+
+function renderSessions(){
+  const fM=$('#fMonth').value, fS=$('#fStake').value, fN=$('#fNetwork').value;
+  let list=[...db.sessions].sort((a,b)=> a.date<b.date?1:(a.date>b.date?-1:0));
+  if(fM) list=list.filter(s=>monthKey(s.date)===fM);
+  if(fS) list=list.filter(s=>String(s.buyin)===fS);
+  if(fN) list=list.filter(s=>s.network===fN);
+
+  const sumEl=$('#sessionSummary');
+  if(list.length){
+    const bi=list.reduce((a,x)=>a+(Number(x.buyin)||0),0);
+    const pr=list.reduce((a,x)=>a+(Number(x.prize)||0),0);
+    const pl=list.reduce((a,x)=>a+(Number(x.profit)||0),0);
+    const roi=bi?pl/bi*100:0;
+    const itm=list.filter(x=>(Number(x.prize)||0)>0).length/list.length*100;
+    sumEl.style.display='';
+    sumEl.innerHTML=`
+      <div class="ss-item"><span>Sessions</span><b>${list.length}</b></div>
+      <div class="ss-item"><span>Buy-ins</span><b>${money(bi)}</b></div>
+      <div class="ss-item"><span>Prizes</span><b>${money(pr)}</b></div>
+      <div class="ss-item"><span>Net P/L</span><b class="${clsNum(pl)}">${money(pl)}</b></div>
+      <div class="ss-item"><span>ROI</span><b class="${clsNum(roi)}">${list.length?pct(roi):'—'}</b></div>
+      <div class="ss-item"><span>ITM</span><b>${itm.toFixed(0)}%</b></div>`;
+  } else sumEl.style.display='none';
+
+  const wrap=$('#sessionList');
+  if(!list.length){ wrap.innerHTML=`<div class="empty">No sessions ${db.sessions.length?'match the filters':'yet — tap “+ Add Session” above'} 🎴</div>`; return; }
+  wrap.innerHTML=list.map(s=>{
+    const win=s.profit>=0;
+    return `<div class="item ${win?'win':'loss'}" data-id="${s.id}">
+      <div class="top">
+        <div class="grow">
+          <div class="tname">${escapeHtml(s.name)}</div>
+          <div class="tmeta">${fmtDate(s.date)} · ${escapeHtml(s.network)} · ${money(s.buyin)}${s.finish?` · ${s.finish}${s.players?'/'+s.players:''}`:''}</div>
+        </div>
+        <div>
+          <div class="pl ${clsNum(s.profit)}">${money(s.profit)}</div>
+          <div class="roi ${clsNum(s.roi)}">${pct(s.roi)}</div>
+        </div>
+      </div>
+      <div class="detail">
+        ${s.prize?`<div class="kv"><b>Prize</b><span>${money(s.prize)}</span></div>`:''}
+        ${s.finish?`<div class="kv"><b>Finish</b><span>${s.finish}${s.players?' of '+s.players:''}</span></div>`:''}
+        ${s.finalTable?`<div class="kv"><b>Final table</b><span>Yes ✦</span></div>`:''}
+        ${s.peakStack?`<div class="kv"><b>Peak stack</b><span>${s.peakStack} bb</span></div>`:''}
+        ${s.duration?`<div class="kv"><b>Duration</b><span>${s.duration} h</span></div>`:''}
+        <div class="kv"><b>Rating</b><span>${'★'.repeat(s.rating)}${'☆'.repeat(5-s.rating)}</span></div>
+        <div class="kv"><b>Hand history</b><span>${s.handHistory?'Uploaded':'No'}</span></div>
+        ${s.notes?`<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px;"><b>Notes</b><span style="text-align:left;">${escapeHtml(s.notes)}</span></div>`:''}
+        <button class="btn danger sm" style="margin-top:10px;" data-del="${s.id}"><i data-lucide="trash-2"></i> Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+  // wire
+  wrap.querySelectorAll('.item').forEach(it=>{
+    it.querySelector('.top').onclick=()=>it.classList.toggle('open');
+  });
+  wrap.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    if(confirm('Delete this session?')){ db.sessions=db.sessions.filter(x=>x.id===b.dataset.del?false:true); save('sessions',db.sessions); rebuildFilters(); renderSessions(); toast('Deleted'); }
+  });
+  refreshIcons();
+}
+
+/* ===================================================================
+   HANDS
+=================================================================== */
+$('#handForm').addEventListener('submit',e=>{
+  e.preventDefault(); const f=e.target;
+  const h={ id:uid(), date:f.date.value, sessionId:f.sessionId.value||null,
+    position:f.position.value, stackBB:parseInt(f.stackBB.value)||null,
+    holeCards:f.holeCards.value.trim(), board:f.board.value.trim(),
+    action:f.action.value.trim(), result:f.result.value, correct:f.correct.value,
+    shouldHaveDone:f.shouldHaveDone.value.trim(), leakTag:f.leakTag.value };
+  db.hands.push(h); save('hands',db.hands);
+  toast('Hand logged'); f.reset(); f.date.value=todayISO();
+  rebuildFilters(); renderHands();
+});
+$('#fLeakTag').addEventListener('change',renderHands);
+
+function renderHands(){
+  const total=db.hands.length;
+  const correct=db.hands.filter(h=>h.correct==='Yes').length;
+  const sum=$('#handSummary');
+  if(total){
+    const tags={}; db.hands.forEach(h=>tags[h.leakTag]=(tags[h.leakTag]||0)+1);
+    const top=Object.entries(tags).sort((a,b)=>b[1]-a[1])[0][0];
+    sum.style.display='block';
+    sum.innerHTML=`<h3>Summary</h3><div style="font-size:14px;line-height:1.7;">
+      <b>${total}</b> hand${total>1?'s':''} logged · <b class="pos">${correct} correct (${(correct/total*100).toFixed(0)}%)</b><br>
+      Most common leak: <span class="pill">${escapeHtml(top)}</span></div>`;
+  } else sum.style.display='none';
+
+  const fT=$('#fLeakTag').value;
+  let list=[...db.hands].sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:0));
+  if(fT) list=list.filter(h=>h.leakTag===fT);
+  const wrap=$('#handList');
+  if(!list.length){ wrap.innerHTML=`<div class="empty">No hands ${total?'match this tag':'logged yet — add a notable hand above'}</div>`; return; }
+  const cc={Yes:'var(--green)',No:'var(--red)',Unsure:'var(--mixed)'};
+  wrap.innerHTML=list.map(h=>{
+    const ses=db.sessions.find(s=>s.id===h.sessionId);
+    return `<div class="item" data-id="${h.id}">
+      <div class="top">
+        <div class="grow">
+          <div class="tname">${escapeHtml(h.holeCards||'(no cards)')} <span class="chip" style="background:${cc[h.correct]}">${h.correct}</span></div>
+          <div class="tmeta">${fmtDate(h.date)} · ${h.position}${h.stackBB?' · '+h.stackBB+'bb':''} · ${escapeHtml(h.leakTag)}</div>
+        </div>
+      </div>
+      <div class="detail">
+        ${h.board?`<div class="kv"><b>Board</b><span>${escapeHtml(h.board)}</span></div>`:''}
+        <div class="kv"><b>Result</b><span>${h.result}</span></div>
+        ${ses?`<div class="kv"><b>Session</b><span>${escapeHtml(ses.name)}</span></div>`:''}
+        ${h.action?`<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px;"><b>Action</b><span style="text-align:left;">${escapeHtml(h.action)}</span></div>`:''}
+        ${h.shouldHaveDone?`<div class="kv" style="flex-direction:column;align-items:flex-start;gap:4px;"><b>Should have</b><span style="text-align:left;">${escapeHtml(h.shouldHaveDone)}</span></div>`:''}
+        <button class="btn danger sm" style="margin-top:10px;" data-del="${h.id}"><i data-lucide="trash-2"></i> Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+  wrap.querySelectorAll('.item').forEach(it=>it.querySelector('.top').onclick=()=>it.classList.toggle('open'));
+  wrap.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    if(confirm('Delete this hand?')){ db.hands=db.hands.filter(x=>x.id!==b.dataset.del); save('hands',db.hands); rebuildFilters(); renderHands(); toast('Deleted'); }
+  });
+  refreshIcons();
+}
+
+/* ===================================================================
+   LEAKS
+=================================================================== */
+function renderLeaks(){
+  const weeks=weeksFromStart();
+  const cur=weeks[weeks.length-1];
+  $('#leakWeekLabel').textContent=`This Week · ${cur.label}`;
+  const rater=$('#leakRater'); rater.innerHTML='';
+  LEAK_DEFS.forEach(([name,desc])=>{
+    db.leaks[name]=db.leaks[name]||{};
+    const val=db.leaks[name][cur.key]||0;
+    const d=document.createElement('div'); d.className='leak';
+    d.innerHTML=`<div class="ln">${escapeHtml(name)}</div><div class="ld">${escapeHtml(desc)}</div>
+      <div class="stars" data-leak="${escapeHtml(name)}"></div>`;
+    rater.appendChild(d);
+    const sw=d.querySelector('.stars');
+    for(let i=1;i<=5;i++){ const st=document.createElement('span'); st.className='st'+(i<=val?' on':''); st.textContent='★'; st.dataset.v=i;
+      st.onclick=()=>{ db.leaks[name][cur.key]=i; save('leaks',db.leaks); [...sw.children].forEach(c=>c.classList.toggle('on',+c.dataset.v<=i)); renderLeakInsights(weeks); renderLeakChart(weeks); };
+      sw.appendChild(st);
+    }
+  });
+  renderLeakInsights(weeks);
+  renderLeakChart(weeks);
+}
+
+function renderLeakInsights(weeks){
+  const box=$('#leakInsights'); box.innerHTML='';
+  if(weeks.length<1) return;
+  const cur=weeks[weeks.length-1].key, prev=weeks.length>1?weeks[weeks.length-2].key:null;
+  LEAK_DEFS.forEach(([name])=>{
+    const r=db.leaks[name]||{}; const c=r[cur], p=prev?r[prev]:undefined;
+    if(c>=4){ box.insertAdjacentHTML('beforeend',`<div class="insight good">✓ <b>${escapeHtml(name)}</b> is improving — keep it up.</div>`); }
+    else if(p!=null && c!=null && c<p){ box.insertAdjacentHTML('beforeend',`<div class="insight warn">⚠ <b>${escapeHtml(name)}</b> seems to be getting worse — review these hands this week.</div>`); }
+  });
+}
+
+const LEAK_COLORS=['#3a6df0','#e23b3b','#27a567','#e6b035','#9b59f0','#3ab0c4'];
+function renderLeakChart(weeks){
+  const hasData=Object.values(db.leaks).some(o=>Object.keys(o||{}).length);
+  $('#leakChartEmpty').classList.toggle('hide',hasData);
+  if(charts.leak) charts.leak.destroy();
+  if(!hasData) return;
+  const labels=weeks.map(w=>w.label.split(' – ')[0]);
+  const datasets=LEAK_DEFS.map(([name],i)=>({
+    label:name, borderColor:LEAK_COLORS[i], backgroundColor:LEAK_COLORS[i],
+    data:weeks.map(w=>db.leaks[name]&&db.leaks[name][w.key]!=null?db.leaks[name][w.key]:null),
+    spanGaps:true, tension:.25, borderWidth:2, pointRadius:3
+  }));
+  charts.leak=new Chart($('#leakChart'),{
+    type:'line', data:{labels,datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:chartTick(),boxWidth:12,font:{size:10}}}},
+      scales:{x:{ticks:{color:chartTick(),maxTicksLimit:8},grid:{color:chartGrid()}},
+        y:{min:0,max:5,ticks:{stepSize:1,color:chartTick()},grid:{color:chartGrid()}}}}
+  });
+}
+
+/* ===================================================================
+   BANKROLL
+=================================================================== */
+$('#txForm').addEventListener('submit',e=>{
+  e.preventDefault(); const f=e.target;
+  db.bankroll.transactions.push({ id:uid(), date:f.date.value, type:f.type.value, amount:parseFloat(f.amount.value)||0, notes:f.notes.value.trim() });
+  save('bankroll',db.bankroll);
+  toast('Transaction added'); f.reset(); f.date.value=todayISO();
+  renderBankroll();
+});
+
+function renderBankroll(){
+  const br=currentBankroll();
+  $('#bkAmount').textContent=money(br);
+  $('#bkAmount').className='br-amount '+clsNum(br-(Number(db.bankroll.starting)||0));
+  const profit=db.sessions.reduce((s,x)=>s+(Number(x.profit)||0),0);
+  $('#bkMeta').innerHTML=`Started ${fmtDate(db.settings.startDate)} at ${money(db.bankroll.starting)}<br>Total P/L since start: <span class="${clsNum(br-db.bankroll.starting)}">${money(br-db.bankroll.starting)}</span>`;
+  $('#bkStake').textContent=stakeFor(br);
+  $('#bkMax').textContent=`2% max buy-in: ${money(maxBuyin(br))}`;
+
+  // ledger (deposits/withdrawals/bonus) with running balance (transactions only)
+  const txs=[...db.bankroll.transactions].sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:0));
+  let run=Number(db.bankroll.starting)||0;
+  let rows=`<tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance</th><th></th></tr>`;
+  rows+=`<tr><td>${fmtDate(db.settings.startDate)}</td><td>Starting</td><td>${money(db.bankroll.starting)}</td><td>${money(run)}</td><td></td></tr>`;
+  if(!txs.length && false){}
+  for(const t of txs){
+    run += t.type==='Withdrawal' ? -(t.amount) : t.amount;
+    rows+=`<tr><td>${fmtDate(t.date)}</td><td>${t.type}${t.notes?` <span class="sub">(${escapeHtml(t.notes)})</span>`:''}</td><td class="${t.type==='Withdrawal'?'neg':'pos'}">${t.type==='Withdrawal'?'-':'+'}${money(t.amount)}</td><td>${money(run)}</td><td><button class="iconbtn" style="width:28px;height:28px;border-radius:7px;" data-deltx="${t.id}"><i data-lucide="x"></i></button></td></tr>`;
+  }
+  $('#txTable').innerHTML=rows;
+  $('#txTable').querySelectorAll('[data-deltx]').forEach(b=>b.onclick=()=>{
+    if(confirm('Delete this transaction?')){ db.bankroll.transactions=db.bankroll.transactions.filter(x=>x.id!==b.dataset.deltx); save('bankroll',db.bankroll); renderBankroll(); }
+  });
+
+  renderBankrollChart();
+  refreshIcons();
+}
+
+function renderBankrollChart(){
+  // timeline of all events (transactions + sessions) by date
+  const events=[];
+  for(const t of db.bankroll.transactions) events.push({date:t.date, delta:t.type==='Withdrawal'?-(t.amount):t.amount});
+  for(const s of db.sessions) events.push({date:s.date, delta:(Number(s.prize)||0)-(Number(s.buyin)||0)});
+  events.sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:0));
+  $('#bankrollEmpty').classList.toggle('hide', events.length>0);
+  if(charts.bankroll) charts.bankroll.destroy();
+  if(!events.length) return;
+  let bal=Number(db.bankroll.starting)||0;
+  const labels=[fmtDate(db.settings.startDate)], data=[+bal.toFixed(2)];
+  for(const ev of events){ bal+=ev.delta; labels.push(fmtDate(ev.date)); data.push(+bal.toFixed(2)); }
+  const maxV=Math.max(...data, 100);
+  const milestones=[100,200,400,800].filter(m=>m<=maxV*1.25);
+  const msLines=milestones.map(m=>({label:'$'+m, data:labels.map(()=>m), borderColor:'rgba(154,163,178,.35)',
+    borderWidth:1, borderDash:[5,5], pointRadius:0, fill:false}));
+  charts.bankroll=new Chart($('#bankrollChart'),{
+    type:'line',
+    data:{labels,datasets:[{label:'Bankroll',data,borderColor:'#27a567',backgroundColor:'rgba(39,165,103,.15)',
+      fill:true,tension:.2,borderWidth:2,pointRadius:data.length>40?0:2}, ...msLines]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{filter:i=>i.datasetIndex===0,callbacks:{label:c=>money(c.parsed.y)}}},
+      scales:{x:{ticks:{color:chartTick(),maxTicksLimit:6},grid:{color:chartGrid()}},
+        y:{ticks:{color:chartTick(),callback:v=>moneyShort(v)},grid:{color:chartGrid()}}}}
+  });
+}
+
+/* ===================================================================
+   SETTINGS / EXPORT / IMPORT
+=================================================================== */
+$('#settingsBtn').onclick=()=>{
+  $('#setName').value=db.settings.playerName;
+  $('#setStart').value=db.settings.startDate;
+  $('#setBankroll').value=db.bankroll.starting;
+  $('#setCurrency').value=sym();
+  $('#settingsModal').classList.add('show');
+};
+$('#closeSettings').onclick=()=>$('#settingsModal').classList.remove('show');
+$('#settingsModal').onclick=e=>{ if(e.target.id==='settingsModal') $('#settingsModal').classList.remove('show'); };
+$('#saveSettings').onclick=()=>{
+  db.settings.playerName=$('#setName').value.trim()||'Player';
+  db.settings.startDate=$('#setStart').value||db.settings.startDate;
+  db.bankroll.starting=parseFloat($('#setBankroll').value)||0;
+  const c=$('#setCurrency').value.trim(); const found=Object.entries(CUR).find(([k,v])=>v===c||k===c.toUpperCase());
+  db.settings.currency=found?found[0]:(c||'USD');
+  save('settings',db.settings); save('bankroll',db.bankroll);
+  $('#hdrWho').textContent=db.settings.playerName;
+  $('#settingsModal').classList.remove('show');
+  toast('Settings saved'); go('dashboard');
+};
+
+$('#exportBtn').onclick=()=>{
+  const out={}; for(const k in KEYS) out[KEYS[k]]=db[k];
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`poker-backup-${todayISO()}.json`; a.click(); URL.revokeObjectURL(a.href);
+  toast('Exported');
+};
+$('#importBtn').onclick=()=>$('#importFile').click();
+const IMPORT_ALIASES={
+  sessions:['pokerApp_sessions','sessions'],
+  hands:['pokerApp_hands','hands'],
+  leaks:['pokerApp_leakRatings','leaks','leakRatings'],
+  bankroll:['pokerApp_bankroll','bankroll'],
+  settings:['pokerApp_settings','settings']
+};
+$('#importFile').onchange=e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onerror=()=>alert('Could not read the file.');
+  r.onload=()=>{
+    let data;
+    try{ data=JSON.parse(r.result); }
+    catch(err){ console.error('Import parse error:',err); alert('That file is not valid JSON.\n\n'+err.message); return; }
+    if(!data || typeof data!=='object'){ alert('That file does not contain a data object.'); return; }
+    try{
+      if(!confirm('Import will REPLACE all current data. Continue?')) return;
+      const pick=short=>{ for(const a of IMPORT_ALIASES[short]) if(data[a]!==undefined) return data[a]; return undefined; };
+      let any=false;
+      for(const k in KEYS){ const v=pick(k); if(v!==undefined){ db[k]=v; save(k,db[k]); any=true; } }
+      if(!any){ alert('No poker data found in that file.\n\nExpected keys like "pokerApp_sessions". Found: '+Object.keys(data).join(', ')); return; }
+      if(!db.settings || typeof db.settings!=='object') { db.settings=structuredClone(DEFAULTS.settings); save('settings',db.settings); }
+      $('#hdrWho').textContent=db.settings.playerName||'Player';
+      applyTheme(db.settings.theme||'dark'); applyNav();
+      $('#settingsModal').classList.remove('show');
+      rebuildFilters(); go('dashboard');
+      toast('Imported '+(Array.isArray(db.sessions)?db.sessions.length:0)+' sessions');
+    }catch(err){ console.error('Import apply error:',err); alert('Import failed while applying data: '+err.message); }
+  };
+  r.readAsText(file); e.target.value='';
+};
+
+/* ===================================================================
+   RANGE CHART  (reused verbatim from preflop-chart.html)
+=================================================================== */
+const RANKS=['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+const ri = r => RANKS.indexOf(r);
+function expandRange(a,b){
+  if(a.length===2 && a[0]===a[1]){
+    const lo=Math.min(ri(a[0]),ri(b[0])), hi=Math.max(ri(a[0]),ri(b[0]));
+    const out=[]; for(let k=lo;k<=hi;k++) out.push(RANKS[k]+RANKS[k]); return out;
+  }
+  const hi=ri(a[0]), suit=a[2];
+  const lo=Math.min(ri(a[1]),ri(b[1])), hh=Math.max(ri(a[1]),ri(b[1]));
+  const out=[]; for(let k=lo;k<=hh;k++) out.push(RANKS[hi]+RANKS[k]+suit); return out;
+}
+function parseToken(tok){
+  tok=tok.trim(); if(!tok) return [];
+  let plus=false;
+  if(tok.endsWith('+')){plus=true; tok=tok.slice(0,-1).trim();}
+  if(tok.includes('-')){const [a,b]=tok.split('-'); return expandRange(a.trim(),b.trim());}
+  if(tok.length===2 && tok[0]===tok[1]){
+    const idx=ri(tok[0]);
+    if(plus){const out=[]; for(let k=idx;k>=0;k--) out.push(RANKS[k]+RANKS[k]); return out;}
+    return [tok];
+  }
+  const hi=ri(tok[0]), lo=ri(tok[1]), suit=tok[2];
+  if(plus){const out=[]; for(let k=lo;k>hi;k--) out.push(RANKS[hi]+RANKS[k]+suit); return out;}
+  return [tok];
+}
+function parseList(str){ const out=[]; if(!str) return out; for(const t of str.split(',')) out.push(...parseToken(t)); return out; }
+
+const RANGES_6MAX = {
+ "30+":{
+  UTG:{raise:"55+, ATs+, KTs+, QTs+, JTs, T9s, 98s, AJo+, KQo",
+       mixed:"22-44, A8s-A9s, A5s, A4s, K9s, KJo, ATo, QJs"},
+  MP:{raise:"44+, A9s+, A5s, A4s, KTs+, QTs+, J9s+, T9s, 98s, 87s, ATo+, KJo+, QJo",
+      mixed:"22-33, A6s-A8s, K9s, Q9s, KTo, QTo, JTo, J8s, T8s, 76s"},
+  CO:{raise:"22+, A2s+, K9s+, Q9s+, J9s+, T8s+, 97s+, 87s, 76s, 65s, 54s, A9o+, KTo+, QTo+, JTo",
+      mixed:"K7s-K8s, Q8s, J8s, T7s, 96s, 86s, A8o, A7o, K9o, Q9o, J9o, T9o"},
+  BTN:{raise:"22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 96s+, 86s+, 75s+, 64s+, 54s, A2o+, K8o+, Q9o+, J9o+, T9o, 98o",
+       mixed:"Q2s-Q4s, J5s-J6s, T6s, 95s, 85s, 74s, 53s, 43s, K6o-K7o, Q8o, J8o, T8o, 97o, 87o, 76o"},
+  SB:{raise:"22+, A2s+, K4s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A4o+, K9o+, Q9o+, JTo",
+      mixed:"K2s-K3s, Q4s-Q5s, J6s, T6s, 95s, 85s, A2o-A3o, K7o-K8o, Q8o, J9o, T9o, 98o"},
+  BB:{shove:"TT+, AQs+, AKo, A5s",
+      call:"22-99, A2s-AJs, K8s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, 54s, ATo-AJo, KJo+, QJo, JTo",
+      mixed:"A2o-A9o, K9o-KTo, Q9o-QTo, T9o, 96s, 86s, 75s"}
+ },
+ "15-30":{
+  UTG:{raise:"66+, ATs+, KTs+, QJs, JTs, T9s, AJo+, KQo",
+       mixed:"22-55, A8s-A9s, A5s, KJs, K9s, KJo, ATo, QTs, 98s"},
+  MP:{raise:"55+, A9s+, A5s, KTs+, QTs+, JTs, T9s, 98s, ATo+, KJo+",
+      mixed:"22-44, A7s-A8s, A4s, K9s, Q9s, J9s, KTo, QTo, 87s, 76s"},
+  CO:{raise:"33+, A5s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, A9o+, KTo+, QJo",
+      mixed:"22, A2s-A4s, K7s-K8s, Q8s, J8s, T8s, 76s, 65s, A8o, K9o, Q9o, JTo"},
+  BTN:{raise:"22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A5o+, K9o+, QTo+, JTo",
+       mixed:"K2s-K4s, Q6s-Q7s, J7s, T7s, 96s, 86s, 75s, 54s, A2o-A4o, K7o-K8o, Q9o, J9o, T9o"},
+  SB:{raise:"22+, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, A7o+, K9o+, QTo+, JTo",
+      mixed:"K4s-K6s, Q7s-Q8s, J8s, T7s, 97s, 76s, 65s, A4o-A6o, K8o, Q9o, J9o"},
+  BB:{shove:"99+, AQs+, AKo",
+      call:"22-88, A2s-AJs, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, ATo-AJo, KJo+, QJo",
+      mixed:"65s, 54s, A2o-A9o, K8o-KTo, QTo-QJo, JTo, T9o"}
+ },
+ "10-15":{
+  UTG:{shove:"33+, A9s+, A5s, KTs+, QJs, JTs, ATo+, KQo",
+       mixed:"22, A7s-A8s, KJs, QTs, AJo, KQs"},
+  MP:{shove:"22+, A7s+, A5s, A4s, KTs+, QTs+, JTs, T9s, A9o+, KJo+",
+      mixed:"A2s-A3s, K9s, Q9s, J9s, ATo, KTo, QJo"},
+  CO:{shove:"22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, A7o+, KTo+, QJo",
+      mixed:"K7s-K8s, Q8s, J8s, T8s, 76s, A5o-A6o, K9o, QTo, JTo"},
+  BTN:{shove:"22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A4o+, K9o+, QTo+, JTo",
+       mixed:"K2s-K4s, Q6s-Q7s, J7s, T7s, 96s, 54s, A2o-A3o, K7o-K8o, Q9o, J9o, T9o"},
+  SB:{shove:"22+, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, A5o+, K9o+, QTo+, JTo",
+      mixed:"K3s-K5s, Q6s-Q7s, J7s, T7s, 96s, 65s, A2o-A4o, K7o-K8o, Q9o, J9o, T9o"},
+  BB:{shove:"77+, AQs+, AKo",
+      call:"22-66, A2s-AJs, K9s+, Q9s+, J9s+, T9s, 98s, 87s, A9o+, KTo+, QJo",
+      mixed:"76s, 65s, A2o-A8o, K8o-K9o, QTo, JTo"}
+ },
+ "<10":{
+  UTG:{shove:"22+, A4s+, KTs+, QJs, JTs, ATo+, KJo+",
+       mixed:"A2s-A3s, K9s, QTs, A9o, KTo"},
+  MP:{shove:"22+, A2s+, K9s+, QTs+, JTs, T9s, A9o+, KJo+, QJo",
+      mixed:"K7s-K8s, Q9s, J9s, 98s, A7o-A8o, KTo, QTo"},
+  CO:{shove:"22+, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, A7o+, K9o+, QTo+, JTo",
+      mixed:"K5s-K6s, Q8s, J8s, T7s, 76s, 65s, A5o-A6o, K8o, Q9o, J9o"},
+  BTN:{shove:"22+, A2s+, K2s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K7o+, Q9o+, J9o+, T9o",
+       mixed:"Q4s-Q5s, J6s, T6s, 95s, 85s, 64s, K5o-K6o, Q8o, J8o, T8o, 98o, 87o"},
+  SB:{shove:"22+, A2s+, K3s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 76s, 65s, 54s, A2o+, K8o+, Q9o+, J9o+, T9o",
+      mixed:"K2s, Q4s-Q5s, J6s, T6s, 95s, 85s, 75s, K6o-K7o, Q8o, J8o, T8o, 98o"},
+  BB:{shove:"55+, AJs+, AQo+",
+      call:"22-44, A2s-ATs, K6s+, Q9s+, JTs, T9s, 98s, A7o+, KTo+, QJo",
+      mixed:"K2s-K5s, Q7s-Q8s, J8s+, T8s, 87s, 76s, A2o-A6o, K8o-K9o, QTo, JTo"}
+ }
+};
+
+/* ---- 9-MAX ranges. shove = 3-bet (deep) OR open/re-jam (short). ---- */
+const RANGES_9MAX = {
+ "30+":{
+  UTG:{raise:"88+, AKs, AQs, AJs, ATs, KQs, KJs, QJs, JTs, AKo, AQo, AJo",
+       shove:"QQ+, AKs, AKo",
+       mixed:"66-77, A9s, A8s, A5s, KTs, QTs, J9s, ATo, KQo"},
+  "UTG+1":{raise:"77+, AKs, AQs, AJs, ATs, A9s, KQs, KJs, KTs, QJs, JTs, T9s, AKo, AQo, AJo, ATo, KQo",
+       shove:"JJ+, AKs, AKo, AQs",
+       mixed:"55-66, A8s, A7s, A5s, A4s, QTs, J9s, K9s, KJo, QJo"},
+  "UTG+2":{raise:"66+, AKs, AQs, AJs, ATs, A9s, A8s, A5s, KQs, KJs, KTs, QJs, QTs, JTs, T9s, AKo, AQo, AJo, ATo, KQo, KJo",
+       shove:"TT+, AKs, AKo, AQs, AQo",
+       mixed:"44-55, A7s, A6s, A4s, A3s, K9s, J9s, 98s, ATo, QJo"},
+  LJ:{raise:"55+, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A5s, A4s, KQs, KJs, KTs, K9s, QJs, QTs, JTs, T9s, 98s, AKo, AQo, AJo, ATo, A9o, KQo, KJo, KTo, QJo",
+       shove:"99+, AKs, AKo, AQs, AQo, AJs",
+       mixed:"33-44, A6s, A3s, A2s, K8s, Q9s, J9s, 87s, A8o, QTo, JTo"},
+  HJ:{raise:"44+, A3s+, KQs, KJs, KTs, K9s, K8s, QJs, QTs, Q9s, JTs, J9s, T9s, 98s, 87s, AKo, AQo, AJo, ATo, A9o, A8o, KQo, KJo, KTo, K9o, QJo, QTo, JTo",
+       shove:"88+, AKs, AKo, AQs, AQo, AJs, ATs",
+       mixed:"22-33, A2s, K7s, Q8s, J8s, T8s, 76s, 65s, A7o, KTo, QTo"},
+  CO:{raise:"22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 98s, 97s, 87s, 86s, 76s, 75s, 65s, 64s, 54s, AKo, AQo, AJo, ATo, A9o, A8o, A7o, KQo, KJo, KTo, K9o, QJo, QTo, Q9o, JTo, J9o, T9o",
+       shove:"77+, AKs, AKo, AQs, AQo, AJs, ATs, A9s, KQs",
+       mixed:"K6s, K5s, Q7s, J7s, T7s, 96s, 85s, 74s, 53s, A6o, A5o, K8o, QTo"},
+  BTN:{raise:"22+, A2s+, K2s+, Q2s+, J6s+, T6s+, 95s+, 84s+, 73s+, 63s+, 52s+, 43s, 42s, 32s, A2o+, K4o+, Q6o+, J7o+, T7o+, 96o+, 87o, 86o, 76o",
+       shove:"66+, AKs, AKo, AQs, AQo, AJs, ATs, A9s, A5s, A4s, KQs, KJs, QJs"},
+  SB:{raise:"33+, A2s+, K6s+, Q8s+, J8s+, T8s+, 98s, 97s, 87s, 76s, 65s, 54s, A7o+, K9o+, QJo, QTo, JTo",
+       shove:"88+, AKs, AKo, AQs, AQo, AJs, ATs, KQs",
+       call:"22",
+       mixed:"66-77, A9s, A8s, KJs"},
+  BB:{shove:"TT+, AKs, AKo, AQs, AQo, AJs",
+       call:"22-99, A2s+, KQs, KJs, KTs, K9s, K8s, K7s, QJs, QTs, Q9s, Q8s, JTs, J9s, J8s, T9s, T8s, 98s, 97s, 87s, 76s, 65s, ATo, A9o, A8o, A7o, KQo, KJo, KTo, K9o, QJo, QTo, JTo, J9o, T9o",
+       mixed:"K6s, Q7s, J7s, T7s, 86s, 75s, 64s, 54s, A6o, K8o, Q9o, 98o"}
+ },
+ "15-30":{
+  UTG:{raise:"77+, AKs, AQs, AJs, ATs, A9s, KQs, KJs, QJs, JTs, AKo, AQo, AJo, ATo",
+       shove:"TT+, AKs, AKo, AQs",
+       mixed:"55-66, A8s, A5s, KTs, KQo"},
+  "UTG+1":{raise:"66+, AKs, AQs, AJs, ATs, A9s, A8s, KQs, KJs, KTs, QJs, JTs, AKo, AQo, AJo, ATo, KQo, KJo",
+       shove:"TT+, AKs, AKo, AQs, AQo",
+       mixed:"44-55, A7s, A5s, A4s, QTs, T9s"},
+  "UTG+2":{raise:"55+, AKs, AQs, AJs, ATs, A9s, A8s, A5s, KQs, KJs, KTs, QJs, QTs, JTs, T9s, AKo, AQo, AJo, ATo, KQo, KJo, QJo",
+       shove:"99+, AKs, AKo, AQs, AQo, AJs",
+       mixed:"33-44, A7s, A4s, A3s, K9s, J9s"},
+  LJ:{raise:"55+, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A5s, A4s, KQs, KJs, KTs, K9s, QJs, QTs, JTs, T9s, 98s, AKo, AQo, AJo, ATo, A9o, KQo, KJo, KTo, QJo, QTo",
+       shove:"88+, AKs, AKo, AQs, AQo, AJs, ATs",
+       mixed:"33-44, A6s, A3s, K8s, J9s"},
+  HJ:{raise:"33+, A3s+, KQs, KJs, KTs, K9s, K8s, QJs, QTs, Q9s, JTs, J9s, T9s, 98s, 87s, AKo, AQo, AJo, ATo, A9o, A8o, A7o, KQo, KJo, KTo, QJo, QTo, JTo",
+       shove:"77+, AKs, AKo, AQs, AQo, AJs, ATs, A9s",
+       mixed:"22, A2s, K7s, Q8s, A6o, K9o"},
+  CO:{raise:"22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 98s, 97s, 87s, 76s, 65s, 54s, A6o+, K9o+, QJo, QTo, JTo",
+       shove:"66+, AKs, AKo, AQs, AQo, AJs, ATs, A9s, A8s, KQs",
+       mixed:"K6s, A5o, A4o, K8o"},
+  BTN:{raise:"22+, A2s+, K4s+, Q6s+, J7s+, T7s+, 96s+, 87s, 86s, 76s, 75s, 65s, 54s, A4o+, K7o+, Q8o+, JTo, J9o, T9o",
+       shove:"55+, AKs, AKo, AQs, AQo, AJs, ATs, A9s, A8s, A5s, KQs, KJs",
+       mixed:"K3s, Q5s, J6s, A3o, K6o"},
+  SB:{raise:"22+, A2s+, K5s+, Q7s+, J7s+, T8s+, 98s, 87s, 76s, 65s, A6o+, K8o+, QJo, QTo",
+       shove:"77+, AKs, AKo, AQs, AQo, AJs, ATs, A9s",
+       mixed:"A5s, K4s, Q6s, A5o, K7o"},
+  BB:{shove:"99+, AKs, AKo, AQs, AQo, AJs, ATs",
+       call:"22-88, A9s, A8s, A7s, A6s, A5s, A4s, A3s, A2s, KQs, KJs, KTs, K9s, QJs, QTs, Q9s, JTs, J9s, T9s, T8s, 98s, 87s, A9o, A8o, KQo, KJo, KTo, QJo, JTo",
+       mixed:"K8s, Q8s, J8s, 97s, 86s, 76s, 65s, A7o, K9o, Q9o, T9o"}
+ },
+ "10-15":{
+  UTG:{shove:"66+, AKs, AQs, AJs, ATs, A9s, A8s, A5s, A4s, KQs, KJs, QJs, AKo, AQo, AJo, ATo, KQo",
+       mixed:"44-55, A7s, A6s, A3s, A2s, KTs, K9s, QTs, A9o, KJo"},
+  "UTG+1":{shove:"55+, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A5s, A4s, KQs, KJs, KTs, QJs, JTs, AKo, AQo, AJo, ATo, A9o, KQo, KJo",
+       mixed:"33-44, A6s, A3s, A2s, K9s, QTs, T9s, A8o, QJo"},
+  "UTG+2":{shove:"55+, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A6s, A5s, A4s, KQs, KJs, KTs, K9s, QJs, QTs, JTs, T9s, AKo, AQo, AJo, ATo, A9o, A8o, KQo, KJo, KTo, QJo",
+       mixed:"33-44, A3s, A2s, K8s, Q9s, J9s, A7o"},
+  LJ:{shove:"44+, A2s+, KQs, KJs, KTs, K9s, K8s, QJs, QTs, Q9s, JTs, J9s, T9s, 98s, 87s, AKo, AQo, AJo, ATo, A9o, A8o, A7o, KQo, KJo, KTo, K9o, QJo, QTo, JTo",
+       mixed:"22-33, K7s, Q8s, J8s, T8s, A6o, A5o"},
+  HJ:{shove:"33+, A2s+, KQs, KJs, KTs, K9s, K8s, K7s, QJs, QTs, Q9s, Q8s, JTs, J9s, J8s, T9s, T8s, 98s, 87s, 76s, AKo, AQo, AJo, ATo, A9o, A8o, A7o, A6o, A5o, KQo, KJo, KTo, K9o, K8o, QJo, QTo, Q9o, JTo, J9o, T9o",
+       mixed:"22, K6s, Q7s, J7s, 65s, A4o, A3o"},
+  CO:{shove:"22+, A2s+, K5s+, Q7s+, J7s+, T7s+, 98s, 97s, 96s, 87s, 86s, 76s, 75s, 65s, 54s, A3o+, K7o+, Q8o+, JTo, J9o, T9o, 98o",
+       mixed:"K4s, Q6s, J6s, 64s, 53s, A2o, K6o, Q7o"},
+  BTN:{shove:"22+, A2s+, K2s+, Q5s+, J6s+, T6s+, 96s+, 85s+, 74s+, 65s, 64s, 54s, 53s, 43s, A2o+, K5o+, Q7o+, J8o+, T9o, T8o, 98o",
+       mixed:"Q4s, J5s, T5s, 63s, 52s, K4o, Q6o, J7o"},
+  SB:{shove:"22+, A2s+, K4s+, Q6s+, J6s+, T6s+, 98s, 97s, 87s, 76s, 65s, 54s, A4o+, K6o+, Q8o+, JTo, J9o",
+       mixed:"K3s, Q5s, J5s, T5s, A3o, K5o"},
+  BB:{shove:"77+, AKs, AKo, AQs, AQo, AJs, ATs, A9s",
+       call:"55-66, A8s, A7s, A6s, A5s, KQs, KJs"}
+ },
+ "<10":{
+  UTG:{shove:"44+, A2s+, KQs, KJs, KTs, QJs, QTs, JTs, AKo, AQo, AJo, ATo, A9o, A8o, KQo, KJo",
+       mixed:"22-33, K9s, K8s, Q9s, J9s, T9s, A7o, KTo, QJo"},
+  "UTG+1":{shove:"44+, A2s+, KQs, KJs, KTs, K9s, QJs, QTs, JTs, T9s, AKo, AQo, AJo, ATo, A9o, A8o, A7o, KQo, KJo, KTo, QJo",
+       mixed:"22-33, K8s, Q9s, J9s, 98s, A6o, QTo"},
+  "UTG+2":{shove:"33+, A2s+, KQs, KJs, KTs, K9s, K8s, QJs, QTs, Q9s, JTs, J9s, T9s, 98s, AKo, AQo, AJo, ATo, A9o, A8o, A7o, KQo, KJo, KTo, K9o, QJo, QTo",
+       mixed:"22, K7s, Q8s, J8s, A6o, JTo"},
+  LJ:{shove:"22+, A2s+, KQs, KJs, KTs, K9s, K8s, K7s, QJs, QTs, Q9s, Q8s, JTs, J9s, J8s, T9s, T8s, 98s, 87s, A2o+, KQo, KJo, KTo, K9o, K8o, QJo, QTo, Q9o, JTo, J9o",
+       mixed:"K6s, Q7s, 76s, A3o, T9o"},
+  HJ:{shove:"22+, A2s+, K5s+, Q7s+, J7s+, T7s+, 98s, 97s, 87s, 86s, 76s, 65s, A2o+, KQo, KJo, KTo, K9o, K8o, K7o, QJo, QTo, Q9o, Q8o, JTo, J9o, T9o",
+       mixed:"K4s, Q6s, 75s, 64s, K6o, Q7o"},
+  CO:{shove:"22+, A2s+, K3s+, Q6s+, J6s+, T6s+, 96s+, 85s+, 74s+, 65s, 64s, 54s, 53s, A2o+, KQo, KJo, KTo, K9o, K8o, K7o, K6o, K5o, QJo, QTo, Q9o, Q8o, Q7o, JTo, J9o, J8o, T9o, T8o, 98o, 97o",
+       mixed:"K2s, Q5s, J5s, 43s, K4o, Q6o, 87o"},
+  BTN:{shove:"22+, A2s+, K2s+, Q3s+, J4s+, T4s+, 93s+, 82s+, 72s+, 62s+, 52s+, 43s, 42s, 32s, A2o+, K3o+, Q5o+, J6o+, T6o+, 95o+, 84o+, 76o",
+       mixed:"75o, 65o"},
+  SB:{shove:"22+, A2s+, K2s+, Q4s+, J5s+, T5s+, 94s+, 83s+, 73s+, 63s+, 54s, 53s, 43s, A2o+, K4o+, Q6o+, J7o+, T7o+, 98o, 97o, 87o",
+       mixed:"Q3s, 42s, 32s, K3o, Q5o, 86o, 76o"},
+  BB:{call:"66+, AKs, AKo, AQs, AQo, AJs, ATs, A9s, A8s, KQs",
+       mixed:"44-55, A7s, A6s, A5s, KJs, KTs, QJs, AJo, ATo"}
+ }
+};
+
+const STACKS=["30+","15-30","10-15","<10"];
+const STACK_LABEL={"30+":"30bb+","15-30":"15-30bb","10-15":"10-15bb","<10":"<10bb"};
+
+const POS_BY_TABLE={
+  "9max":["UTG","UTG+1","UTG+2","LJ","HJ","CO","BTN","SB","BB"],
+  "8max":["UTG","UTG+1","LJ","HJ","CO","BTN","SB","BB"],
+  "6max":["UTG","MP","CO","BTN","SB","BB"]
+};
+const POS_NAME={UTG:"Under the Gun","UTG+1":"UTG+1","UTG+2":"UTG+2",MP:"Middle Position",
+  LJ:"Lojack",HJ:"Hijack",CO:"Cutoff",BTN:"Button",SB:"Small Blind",BB:"Big Blind"};
+
+/* 8-max = 9-max same-seat ranges, with explicit wider 30bb+ opens for UTG / UTG+1 */
+const RANGES_8MAX={};
+for(const st of STACKS){ RANGES_8MAX[st]={};
+  for(const p of POS_BY_TABLE["8max"]) RANGES_8MAX[st][p]=Object.assign({},RANGES_9MAX[st][p]); }
+RANGES_8MAX["30+"]["UTG"]={raise:"77+, AKs, AQs, AJs, ATs, A9s, A8s, A5s, KQs, KJs, KTs, QJs, QTs, JTs, T9s, 98s, AKo, AQo, AJo, ATo, KQo, KJo",
+       shove:"TT+, AKs, AKo, AQs",
+       mixed:"55-66, A7s, A4s, K9s, J9s, QJo"};
+RANGES_8MAX["30+"]["UTG+1"]={raise:"66+, AKs, AQs, AJs, ATs, A9s, A8s, A7s, A5s, KQs, KJs, KTs, K9s, QJs, QTs, JTs, T9s, 98s, AKo, AQo, AJo, ATo, KQo, KJo, KTo",
+       shove:"TT+, AKs, AKo, AQs, AQo",
+       mixed:"44-55, A6s, A4s, J9s, 87s, QJo"};
+
+const RANGES={ "9max":RANGES_9MAX, "8max":RANGES_8MAX, "6max":RANGES_6MAX };
+
+/* Silence-Arm BB leak hands — always fold from the big blind */
+const SPECIAL_BB_FOLDS=["K8o","Q8o","65o"];
+
+let rstate={table:"9max", pos:"BTN", stack:"30+", selected:null};
+
+function currentCfg(){ const t=RANGES[rstate.table]; const s=t&&t[rstate.stack]; return (s&&s[rstate.pos])||{}; }
+function buildMap(){
+  const cfg=currentCfg();
+  const map={};
+  for(const act of ['mixed','call','raise','shove']){ if(cfg[act]) for(const h of parseList(cfg[act])) map[h]=act; }
+  if(rstate.pos==='BB') for(const h of SPECIAL_BB_FOLDS) map[h]='fold';
+  return map;
+}
+
+const gridEl=$('#grid'); const cells=[];
+for(let r=0;r<13;r++) for(let c=0;c<13;c++){
+  let hand,label;
+  if(r===c){ hand=RANKS[r]+RANKS[r]; label=hand; }
+  else if(r<c){ hand=RANKS[r]+RANKS[c]+'s'; label=hand; }
+  else { hand=RANKS[c]+RANKS[r]+'o'; label=hand; }
+  const d=document.createElement('div'); d.className='cell fold'; d.textContent=label; d.dataset.hand=hand;
+  d.addEventListener('click',()=>selectHand(hand,d)); gridEl.appendChild(d); cells.push(d);
+}
+function recolor(){
+  const map=buildMap();
+  for(const d of cells){ const act=map[d.dataset.hand]||'fold';
+    d.className='cell '+act+(d.dataset.hand===rstate.selected?' sel':''); d.dataset.act=act; }
+}
+function isShort(){ return rstate.stack==='10-15'||rstate.stack==='<10'; }
+function actionLabel(act){
+  if(rstate.pos==='BB'){ if(act==='shove') return isShort()?'Re-jam':'3-Bet'; if(act==='call') return 'Defend / Call'; }
+  return {raise:'Open Raise',shove:isShort()?'Open Jam':'3-Bet',call:'Call',mixed:'Mixed',fold:'Fold'}[act];
+}
+function posName(p){ return POS_NAME[p]||p; }
+function inList(hand,str){ return str?parseList(str).includes(hand):false; }
+function guidanceText(hand,act){
+  const pos=rstate.pos, sl=STACK_LABEL[rstate.stack], bb=(pos==='BB'), short=isShort(), cfg=currentCfg();
+  if(bb && SPECIAL_BB_FOLDS.includes(hand))
+    return `⚠ This is one of your identified leaks. ${hand} looks playable but, called out of position, it flops second-best and lands you in tough spots. Fold preflop and protect your stack.`;
+  if(act==='fold'){
+    if(bb) return `Fold from the big blind (${sl}). Even with pot odds, calling out of position with this hand often flops second-best and faces hard decisions. Fold and protect your stack.`;
+    return `Fold from the ${posName(pos)} (${sl}). Not strong enough to enter the pot here — muck it and wait for a better spot.`;
+  }
+  if(act==='mixed')
+    return `Situational hand (${posName(pos)}, ${sl}). Lean ${short?'jam':(bb?'defend':'raise')} vs passive players, tight tables and late-position opens; lean fold vs aggression or with players still to act behind you.`;
+  if(act==='raise'){
+    let t=`Open-raise from the ${posName(pos)} (${sl}). First in, raise to ~2–2.5bb (add ~1bb per limper) and take the betting lead.`;
+    if(pos==='BTN') t+=` The button is the most powerful seat — open wide and pressure the blinds, who must play every postflop street out of position.`;
+    if(pos==='SB') t+=` You're last preflop but first to act on every street postflop — the worst spot in poker. Lean 3-bet rather than call vs raises.`;
+    return t;
+  }
+  if(act==='call'){
+    if(bb) return `Defend by calling from the big blind (${sl}). You close the action and get a price, so call vs a single raise; tighten up vs multiple players or large sizings.`;
+    if(short) return `Calling hand (${sl}) — strong enough to call off a jam, but at this depth prefer to be the one applying pressure when you can.`;
+    if(pos==='SB') return `Flat-call from the SB (${sl}) — do this rarely. You're out of position postflop, so your default vs a raise is 3-bet or fold.`;
+    return `Flat-call (${sl}). Playable but not a clear raise — in MTTs lean raise-or-fold; only flat with position and a plan.`;
+  }
+  if(act==='shove'){
+    if(short){
+      if(bb) return `Re-jam over the open (${sl}). Move all-in — too strong to fold, and shoving maximizes fold equity while dodging tough postflop spots. At this depth it's shove-or-fold, never flat.`;
+      return `Open-jam all-in from the ${posName(pos)} (${sl}). Your hand equity plus fold equity make jamming profitable — don't wait for a better spot, the blinds are eating you. No min-raise-fold at this depth.`;
+    }
+    const alsoOpen=inList(hand,cfg.raise);
+    let t = bb
+      ? `3-bet from the big blind (${sl}). Re-raise for value or pressure vs the opener — strong enough to get it in if 4-bet by most ranges.`
+      : `3-bet from the ${posName(pos)} (${sl}). ${alsoOpen?'Open-raise it when first in; ':''}re-raise vs an open for value (or as a bluff vs late opens).`;
+    if(rstate.stack==='15-30') t+=` At 15–30bb a 3-bet commits you — prefer shoving immediately to raising and folding, so you deny your opponent fold equity.`;
+    return t;
+  }
+  return '';
+}
+const guideEl=$('#guide');
+function selectHand(hand,el){
+  rstate.selected=hand; const act=el.dataset.act||'fold';
+  const colorVar={raise:'--raise',shove:'--shove',call:'--call',mixed:'--mixed',fold:'--fold'}[act];
+  guideEl.innerHTML=`<div class="gh"><span class="hand">${hand}</span>
+     <span class="badge" style="background:var(${colorVar})">${actionLabel(act)}</span>
+     <span class="ctx">${rstate.pos} &middot; ${STACK_LABEL[rstate.stack]}</span></div>
+     <p class="gtext">${guidanceText(hand,act)}</p>`;
+  recolor();
+}
+function makeTab(text,active,onClick){ const b=document.createElement('div'); b.className='tab'+(active?' active':''); b.textContent=text; b.onclick=onClick; return b; }
+function reselect(){ if(rstate.selected){ const cell=cells.find(c=>c.dataset.hand===rstate.selected); if(cell) selectHand(rstate.selected,cell); } }
+function setPos(p){ rstate.pos=p; renderPosTabs(); renderPokerTable(); recolor(); reselect(); }
+
+function renderTableTabs(){
+  const c=$('#tableTabs'); c.innerHTML='';
+  [["9max","9-max"],["8max","8-max"],["6max","6-max"]].forEach(([v,l])=>{
+    c.appendChild(makeTab(l, rstate.table===v, ()=>{
+      rstate.table=v;
+      if(!POS_BY_TABLE[v].includes(rstate.pos)) rstate.pos="BTN";
+      renderTableTabs(); renderPosTabs(); renderPokerTable(); recolor(); reselect();
+    }));
+  });
+}
+function renderPosTabs(){
+  const c=$('#posTabs'); c.innerHTML='';
+  POS_BY_TABLE[rstate.table].forEach(p=> c.appendChild(makeTab(p, rstate.pos===p, ()=>setPos(p))) );
+  $('#posFull').textContent='· '+posName(rstate.pos);
+}
+function renderStackTabs(){
+  const c=$('#stackTabs'); c.innerHTML='';
+  STACKS.forEach(s=> c.appendChild(makeTab(STACK_LABEL[s], rstate.stack===s, ()=>{
+    rstate.stack=s; renderStackTabs(); recolor(); reselect();
+  })) );
+}
+function renderPokerTable(){
+  const svg=$('#pokerSVG'); const positions=POS_BY_TABLE[rstate.table]; const n=positions.length;
+  const cx=160, cy=100, rx=128, ry=70, seatR=17;
+  const btnIdx=positions.indexOf('BTN');
+  let html=`<ellipse class="felt" cx="${cx}" cy="${cy}" rx="148" ry="86"/>`;
+  let btnXY=null;
+  positions.forEach((p,k)=>{
+    const off=((k-btnIdx)%n+n)%n;
+    const ang=Math.PI/2 + off*(2*Math.PI/n);
+    const x=+(cx+rx*Math.cos(ang)).toFixed(1), y=+(cy+ry*Math.sin(ang)).toFixed(1);
+    const hero=(p===rstate.pos);
+    html+=`<g class="seat${hero?' hero':''}" data-pos="${p}"><circle class="seatc" cx="${x}" cy="${y}" r="${seatR}"/><text x="${x}" y="${y+3.5}" text-anchor="middle">${p}</text></g>`;
+    if(p==='BTN') btnXY={x,y};
+  });
+  if(btnXY){
+    const dx=cx-btnXY.x, dy=cy-btnXY.y, m=Math.hypot(dx,dy)||1;
+    const bx=+(btnXY.x+dx/m*26).toFixed(1), by=+(btnXY.y+dy/m*26).toFixed(1);
+    html+=`<g class="dbtn"><circle cx="${bx}" cy="${by}" r="9"/><text x="${bx}" y="${by+3}" text-anchor="middle">D</text></g>`;
+  }
+  svg.innerHTML=html;
+}
+$('#pokerSVG').addEventListener('click',e=>{ const g=e.target.closest('.seat'); if(g) setPos(g.dataset.pos); });
+
+renderTableTabs(); renderPosTabs(); renderStackTabs(); renderPokerTable();
+recolor();
+
+/* ===================================================================
+   UTIL + BOOT
+=================================================================== */
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function refreshIcons(){ if(window.lucide) lucide.createIcons(); }
+
+/* ---- theme ---- */
+function applyTheme(theme){
+  const light = theme==='light';
+  document.documentElement.setAttribute('data-theme', light?'light':'dark');
+  $('#themeBtn').innerHTML='<i data-lucide="'+(light?'sun':'moon')+'"></i>';
+  refreshIcons();
+  const meta=document.querySelector('meta[name=theme-color]'); if(meta) meta.content=cssVar('--bg');
+}
+$('#themeBtn').onclick=()=>{
+  db.settings.theme = db.settings.theme==='light' ? 'dark' : 'light';
+  save('settings',db.settings);
+  applyTheme(db.settings.theme);
+  go(currentPage);                 // re-render so chart axes pick up the new colors
+};
+
+/* ---- collapsible sidebar (desktop) ---- */
+function applyNav(){
+  const col=!!db.settings.navCollapsed;
+  document.body.classList.toggle('nav-collapsed', col);
+  $('#navToggle').innerHTML='<i data-lucide="'+(col?'chevrons-right':'chevrons-left')+'"></i>';
+  refreshIcons();
+}
+$('#navToggle').onclick=()=>{
+  db.settings.navCollapsed=!db.settings.navCollapsed;
+  save('settings',db.settings);
+  applyNav();
+};
+
+// init
+applyTheme(db.settings.theme||'dark');
+applyNav();
+$('#hdrWho').textContent=db.settings.playerName;
+$('#handForm').querySelector('input[name=date]').value=todayISO();
+$('#txForm').querySelector('input[name=date]').value=todayISO();
+initSessionForm();
+rebuildFilters();
+refreshIcons();
+go('dashboard');
+
+/* If a SQLite backend is serving us, treat it as the durable source of truth.
+   First run against a fresh DB seeds it from whatever this browser already had. */
+async function syncFromServer(){
+  if(API===null) return;
+  let data;
+  try{ const r=await fetch(API+'/api/data'); if(!r.ok) return; data=await r.json(); }
+  catch(e){ return; }
+  const keys=['sessions','hands','leaks','bankroll','settings'];
+  const hasServerData = keys.some(k=>data[k]!==undefined);
+  if(!hasServerData){
+    for(const k of keys){
+      try{ await fetch(API+'/api/data/'+k,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(db[k])}); }catch(e){}
+    }
+    return;
+  }
+  for(const k of keys){ if(data[k]!==undefined){ db[k]=data[k]; localStorage.setItem(KEYS[k], JSON.stringify(data[k])); } }
+  $('#hdrWho').textContent=db.settings.playerName;
+  applyTheme(db.settings.theme||'dark'); applyNav();
+  rebuildFilters(); go(currentPage);
+}
+syncFromServer();
+</script>
+</body>
+</html>

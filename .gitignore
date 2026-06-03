@@ -1,0 +1,3 @@
+# local data store (use Settings → Export JSON for portable backups)
+data/
+node_modules/

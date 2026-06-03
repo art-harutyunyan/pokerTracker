@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(node --input-type=module -e \"import { DatabaseSync } from 'node:sqlite'; const db=new DatabaseSync\\(':memory:'\\); db.exec\\('CREATE TABLE t\\(x\\)'\\); db.prepare\\('INSERT INTO t VALUES\\(?\\)'\\).run\\(42\\); console.log\\('node:sqlite OK ->', db.prepare\\('SELECT x FROM t'\\).get\\(\\)\\);\")",
+      "Bash(node --disable-warning=ExperimentalWarning -e \"const {DatabaseSync}=require\\('node:sqlite'\\); const d=new DatabaseSync\\(':memory:'\\); d.exec\\('CREATE TABLE s\\(k TEXT PRIMARY KEY, v TEXT\\)'\\); d.prepare\\('INSERT INTO s VALUES\\(?,?\\)'\\).run\\('a','1'\\); console.log\\('require + flag OK ->', d.prepare\\('SELECT * FROM s'\\).get\\(\\)\\);\")",
+      "Bash(node --check server.js)",
+      "Bash(node -e ' *)",
+      "Bash(curl -s http://localhost:3000/api/data)",
+      "Bash(curl -s -X PUT http://localhost:3000/api/data/sessions -H \"Content-Type: application/json\" -d '[{\"id\":\"x1\",\"date\":\"2026-06-01\",\"name\":\"Sunday Fifty\",\"buyin\":5.5,\"prize\":40,\"profit\":34.5}]')",
+      "Bash(curl -s -X PUT http://localhost:3000/api/data/settings -H \"Content-Type: application/json\" -d '{\"playerName\":\"Silence-Arm\",\"theme\":\"dark\"}')",
+      "Bash(curl -s http://localhost:3000/api/data/sessions)",
+      "Bash(curl -s -X PUT http://localhost:3000/api/data/foo -d '1')",
+      "PowerShell($c = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue; if \\($c\\) { Stop-Process -Id $c.OwningProcess -Force; Write-Output \"stopped pid $\\($c.OwningProcess\\)\" } else { Write-Output \"no listener\" })",
+      "Bash(node --check migrate.js)",
+      "Read(//c/Users/Lenovo/Downloads/**)",
+      "Read(//c/Users/Lenovo/Downloads//**)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{const a=JSON.parse\\(d\\);console.log\\(a.length+' sessions:'\\);a.forEach\\(s=>console.log\\('  - '+s.date+'  '+s.name+'  P/L '+s.profit\\)\\);}\\)\")",
+      "Bash(curl -s http://localhost:3000/api/data/settings)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{try{const a=JSON.parse\\(d\\);console.log\\('DB has '+a.length+' sessions, total P/L '+a.reduce\\(\\(s,x\\)=>s+x.profit,0\\).toFixed\\(2\\)\\);}catch\\(e\\){console.log\\('server not responding'\\);}}\\)\")"
+    ]
+  }
+}

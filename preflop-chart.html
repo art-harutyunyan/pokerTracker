@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#15171c">
+<title>MTT Preflop Range Chart</title>
+<style>
+  :root{
+    --bg:#15171c; --panel:#1d2027; --panel2:#252932; --line:#333845;
+    --txt:#e7eaf0; --muted:#9aa3b2;
+    --raise:#e23b3b; --shove:#9b59f0; --call:#27a567; --mixed:#e6b035; --fold:#2b2f38;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:600px; margin:0 auto; padding:10px 10px 40px;}
+  h1{font-size:18px; margin:4px 0 2px; text-align:center; letter-spacing:.5px;}
+  .sub{text-align:center; color:var(--muted); font-size:11px; margin:0 0 10px;}
+
+  .group-label{font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:8px 2px 4px;}
+  .tabs{display:flex; flex-wrap:wrap; gap:6px;}
+  .tab{flex:1 1 0; min-width:54px; text-align:center; padding:10px 4px; border-radius:9px;
+    background:var(--panel2); color:var(--txt); border:1px solid var(--line); font-size:13px;
+    font-weight:600; cursor:pointer; user-select:none; transition:.12s;}
+  .tab.active{background:#3a6df0; border-color:#3a6df0; color:#fff;}
+  .stacks .tab{font-size:12px;}
+
+  .legend{display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:center; margin:12px 0 8px;
+    font-size:11px; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .sw{width:13px; height:13px; border-radius:3px; display:inline-block;}
+
+  .grid{display:grid; grid-template-columns:repeat(13,1fr); gap:2px; touch-action:manipulation;}
+  .cell{aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+    font-size:clamp(7px,2.3vw,12px); font-weight:600; border-radius:3px; cursor:pointer;
+    color:#0e0f12; line-height:1; overflow:hidden;}
+  .cell.fold{background:var(--fold); color:#5e6573;}
+  .cell.raise{background:var(--raise); color:#fff;}
+  .cell.shove{background:var(--shove); color:#fff;}
+  .cell.call{background:var(--call); color:#fff;}
+  .cell.mixed{background:var(--mixed); color:#1a1300;}
+  .cell.sel{outline:3px solid #fff; outline-offset:-3px; z-index:2;}
+
+  .guide{margin-top:14px; background:var(--panel); border:1px solid var(--line);
+    border-radius:12px; padding:14px;}
+  .guide .gh{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .guide .hand{font-size:24px; font-weight:700;}
+  .badge{font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; color:#fff;
+    text-transform:uppercase; letter-spacing:.5px;}
+  .ctx{color:var(--muted); font-size:12px; margin-left:auto;}
+  .gtext{margin:10px 0 0; font-size:14px; line-height:1.5; color:#d5dae3;}
+  .empty{color:var(--muted); font-size:13px; text-align:center; padding:6px 0;}
+
+  .note{margin-top:16px; font-size:11px; color:#6f7787; line-height:1.5; text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>♠ MTT Preflop Range Chart ♥</h1>
+  <p class="sub">Tournament opening / defense ranges &middot; tap a hand for guidance</p>
+
+  <div class="group-label">Position</div>
+  <div class="tabs" id="posTabs"></div>
+
+  <div class="group-label">Effective stack</div>
+  <div class="tabs stacks" id="stackTabs"></div>
+
+  <div class="legend">
+    <span><i class="sw" style="background:var(--raise)"></i>Raise / open</span>
+    <span><i class="sw" style="background:var(--shove)"></i>3bet / shove</span>
+    <span><i class="sw" style="background:var(--call)"></i>Call</span>
+    <span><i class="sw" style="background:var(--mixed)"></i>Mixed</span>
+    <span><i class="sw" style="background:var(--fold)"></i>Fold</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="guide" id="guide">
+    <div class="empty">Tap any hand on the grid above to see how to play it from this position and stack depth.</div>
+  </div>
+
+  <p class="note">Simplified study reference, not solver-exact output. Adjust for antes, ICM, table dynamics
+  and opponents. Short-stack ranges (≤15bb) are push/fold oriented; BB rows show defense vs a single open/jam.</p>
+</div>
+
+<script>
+"use strict";
+const RANKS=['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+const ri = r => RANKS.indexOf(r);
+
+/* ---------- notation parser: expand "ATs+","22+","A5s-A2s","99-66" etc ---------- */
+function expandRange(a,b){
+  if(a.length===2 && a[0]===a[1]){            // pair range
+    const lo=Math.min(ri(a[0]),ri(b[0])), hi=Math.max(ri(a[0]),ri(b[0]));
+    const out=[]; for(let k=lo;k<=hi;k++) out.push(RANKS[k]+RANKS[k]); return out;
+  }
+  const hi=ri(a[0]), suit=a[2];
+  const lo=Math.min(ri(a[1]),ri(b[1])), hh=Math.max(ri(a[1]),ri(b[1]));
+  const out=[]; for(let k=lo;k<=hh;k++) out.push(RANKS[hi]+RANKS[k]+suit); return out;
+}
+function parseToken(tok){
+  tok=tok.trim(); if(!tok) return [];
+  let plus=false;
+  if(tok.endsWith('+')){plus=true; tok=tok.slice(0,-1).trim();}
+  if(tok.includes('-')){const [a,b]=tok.split('-'); return expandRange(a.trim(),b.trim());}
+  if(tok.length===2 && tok[0]===tok[1]){      // pair
+    const idx=ri(tok[0]);
+    if(plus){const out=[]; for(let k=idx;k>=0;k--) out.push(RANKS[k]+RANKS[k]); return out;}
+    return [tok];
+  }
+  const hi=ri(tok[0]), lo=ri(tok[1]), suit=tok[2];   // nonpair
+  if(plus){const out=[]; for(let k=lo;k>hi;k--) out.push(RANKS[hi]+RANKS[k]+suit); return out;}
+  return [tok];
+}
+function parseList(str){
+  const out=[]; if(!str) return out;
+  for(const t of str.split(',')) out.push(...parseToken(t));
+  return out;
+}
+
+/* ---------- range data: actions = raise | shove | call | mixed (rest = fold) ----------
+   raise  = open-raise (or BB flat where noted)
+   shove  = 3-bet (deep)  OR  open-jam (short)
+   call   = flat / defend
+   mixed  = play part of the time
+   For BB rows, "shove" = 3bet/re-jam, "call" = defend by calling, "raise" unused.    */
+const DATA = {
+ "30+":{
+  UTG:{raise:"55+, ATs+, KTs+, QTs+, JTs, T9s, 98s, AJo+, KQo",
+       mixed:"22-44, A8s-A9s, A5s, A4s, K9s, KJo, ATo, QJs"},
+  MP:{raise:"44+, A9s+, A5s, A4s, KTs+, QTs+, J9s+, T9s, 98s, 87s, ATo+, KJo+, QJo",
+      mixed:"22-33, A6s-A8s, K9s, Q9s, KTo, QTo, JTo, J8s, T8s, 76s"},
+  CO:{raise:"22+, A2s+, K9s+, Q9s+, J9s+, T8s+, 97s+, 87s, 76s, 65s, 54s, A9o+, KTo+, QTo+, JTo",
+      mixed:"K7s-K8s, Q8s, J8s, T7s, 96s, 86s, A8o, A7o, K9o, Q9o, J9o, T9o"},
+  BTN:{raise:"22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 96s+, 86s+, 75s+, 64s+, 54s, A2o+, K8o+, Q9o+, J9o+, T9o, 98o",
+       mixed:"Q2s-Q4s, J5s-J6s, T6s, 95s, 85s, 74s, 53s, 43s, K6o-K7o, Q8o, J8o, T8o, 97o, 87o, 76o"},
+  SB:{raise:"22+, A2s+, K4s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A4o+, K9o+, Q9o+, JTo",
+      mixed:"K2s-K3s, Q4s-Q5s, J6s, T6s, 95s, 85s, A2o-A3o, K7o-K8o, Q8o, J9o, T9o, 98o"},
+  BB:{shove:"TT+, AQs+, AKo, A5s",
+      call:"22-99, A2s-AJs, K8s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, 54s, ATo-AJo, KJo+, QJo, JTo",
+      mixed:"A2o-A9o, K9o-KTo, Q9o-QTo, T9o, 96s, 86s, 75s"}
+ },
+ "15-30":{
+  UTG:{raise:"66+, ATs+, KTs+, QJs, JTs, T9s, AJo+, KQo",
+       mixed:"22-55, A8s-A9s, A5s, KJs, K9s, KJo, ATo, QTs, 98s"},
+  MP:{raise:"55+, A9s+, A5s, KTs+, QTs+, JTs, T9s, 98s, ATo+, KJo+",
+      mixed:"22-44, A7s-A8s, A4s, K9s, Q9s, J9s, KTo, QTo, 87s, 76s"},
+  CO:{raise:"33+, A5s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, A9o+, KTo+, QJo",
+      mixed:"22, A2s-A4s, K7s-K8s, Q8s, J8s, T8s, 76s, 65s, A8o, K9o, Q9o, JTo"},
+  BTN:{raise:"22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A5o+, K9o+, QTo+, JTo",
+       mixed:"K2s-K4s, Q6s-Q7s, J7s, T7s, 96s, 86s, 75s, 54s, A2o-A4o, K7o-K8o, Q9o, J9o, T9o"},
+  SB:{raise:"22+, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, A7o+, K9o+, QTo+, JTo",
+      mixed:"K4s-K6s, Q7s-Q8s, J8s, T7s, 97s, 76s, 65s, A4o-A6o, K8o, Q9o, J9o"},
+  BB:{shove:"99+, AQs+, AKo",
+      call:"22-88, A2s-AJs, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, ATo-AJo, KJo+, QJo",
+      mixed:"65s, 54s, A2o-A9o, K8o-KTo, QTo-QJo, JTo, T9o"}
+ },
+ "10-15":{
+  UTG:{shove:"33+, A9s+, A5s, KTs+, QJs, JTs, ATo+, KQo",
+       mixed:"22, A7s-A8s, KJs, QTs, AJo, KQs"},
+  MP:{shove:"22+, A7s+, A5s, A4s, KTs+, QTs+, JTs, T9s, A9o+, KJo+",
+      mixed:"A2s-A3s, K9s, Q9s, J9s, ATo, KTo, QJo"},
+  CO:{shove:"22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, A7o+, KTo+, QJo",
+      mixed:"K7s-K8s, Q8s, J8s, T8s, 76s, A5o-A6o, K9o, QTo, JTo"},
+  BTN:{shove:"22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A4o+, K9o+, QTo+, JTo",
+       mixed:"K2s-K4s, Q6s-Q7s, J7s, T7s, 96s, 54s, A2o-A3o, K7o-K8o, Q9o, J9o, T9o"},
+  SB:{shove:"22+, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, A5o+, K9o+, QTo+, JTo",
+      mixed:"K3s-K5s, Q6s-Q7s, J7s, T7s, 96s, 65s, A2o-A4o, K7o-K8o, Q9o, J9o, T9o"},
+  BB:{shove:"77+, AQs+, AKo",
+      call:"22-66, A2s-AJs, K9s+, Q9s+, J9s+, T9s, 98s, 87s, A9o+, KTo+, QJo",
+      mixed:"76s, 65s, A2o-A8o, K8o-K9o, QTo, JTo"}
+ },
+ "<10":{
+  UTG:{shove:"22+, A4s+, KTs+, QJs, JTs, ATo+, KJo+",
+       mixed:"A2s-A3s, K9s, QTs, A9o, KTo"},
+  MP:{shove:"22+, A2s+, K9s+, QTs+, JTs, T9s, A9o+, KJo+, QJo",
+      mixed:"K7s-K8s, Q9s, J9s, 98s, A7o-A8o, KTo, QTo"},
+  CO:{shove:"22+, A2s+, K7s+, Q9s+, J9s+, T8s+, 98s, 87s, A7o+, K9o+, QTo+, JTo",
+      mixed:"K5s-K6s, Q8s, J8s, T7s, 76s, 65s, A5o-A6o, K8o, Q9o, J9o"},
+  BTN:{shove:"22+, A2s+, K2s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K7o+, Q9o+, J9o+, T9o",
+       mixed:"Q4s-Q5s, J6s, T6s, 95s, 85s, 64s, K5o-K6o, Q8o, J8o, T8o, 98o, 87o"},
+  SB:{shove:"22+, A2s+, K3s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 76s, 65s, 54s, A2o+, K8o+, Q9o+, J9o+, T9o",
+      mixed:"K2s, Q4s-Q5s, J6s, T6s, 95s, 85s, 75s, K6o-K7o, Q8o, J8o, T8o, 98o"},
+  BB:{shove:"55+, AJs+, AQo+",
+      call:"22-44, A2s-ATs, K6s+, Q9s+, JTs, T9s, 98s, A7o+, KTo+, QJo",
+      mixed:"K2s-K5s, Q7s-Q8s, J8s+, T8s, 87s, 76s, A2o-A6o, K8o-K9o, QTo, JTo"}
+ }
+};
+
+const POSITIONS=["UTG","MP","CO","BTN","SB","BB"];
+const STACKS=["30+","15-30","10-15","<10"];
+const STACK_LABEL={"30+":"30bb+","15-30":"15-30bb","10-15":"10-15bb","<10":"<10bb"};
+
+let state={pos:"BTN", stack:"30+", selected:null};
+
+/* ---------- build hand -> action map for current state ---------- */
+function buildMap(){
+  const cfg=(DATA[state.stack]&&DATA[state.stack][state.pos])||{};
+  const map={};
+  for(const act of ['mixed','call','raise','shove']){      // later keys win priority
+    if(cfg[act]) for(const h of parseList(cfg[act])) map[h]=act;
+  }
+  return map;
+}
+
+/* ---------- render grid (build once, recolor on change) ---------- */
+const gridEl=document.getElementById('grid');
+const cells=[];
+for(let r=0;r<13;r++){
+  for(let c=0;c<13;c++){
+    let hand, label;
+    if(r===c){ hand=RANKS[r]+RANKS[r]; label=hand; }
+    else if(r<c){ hand=RANKS[r]+RANKS[c]+'s'; label=hand; }
+    else { hand=RANKS[c]+RANKS[r]+'o'; label=hand; }
+    const d=document.createElement('div');
+    d.className='cell fold'; d.textContent=label; d.dataset.hand=hand;
+    d.addEventListener('click',()=>selectHand(hand,d));
+    gridEl.appendChild(d);
+    cells.push(d);
+  }
+}
+
+function recolor(){
+  const map=buildMap();
+  for(const d of cells){
+    const act=map[d.dataset.hand]||'fold';
+    d.className='cell '+act+(d.dataset.hand===state.selected?' sel':'');
+    d.dataset.act=act;
+  }
+}
+
+/* ---------- guidance ---------- */
+function actionLabel(act){
+  if(state.pos==='BB'){
+    if(act==='shove') return isShort()?'Re-jam':'3-Bet';
+    if(act==='call') return 'Defend / Call';
+  }
+  return {raise:'Open Raise',shove:isShort()?'Open Jam':'3-Bet',call:'Call',mixed:'Mixed',fold:'Fold'}[act];
+}
+function isShort(){ return state.stack==='10-15'||state.stack==='<10'; }
+
+function guidanceText(hand,act){
+  const pos=state.pos, sl=STACK_LABEL[state.stack];
+  const bb=(pos==='BB');
+  if(act==='fold')
+    return `Fold from ${pos} at ${sl}. This hand isn't strong enough to enter the pot here — muck it and wait for a better spot.`;
+  if(act==='raise')
+    return `Open-raise from ${pos} (${sl}). First in, raise to ~2–2.5bb (add ~1bb per limper). A clear value/initiative open — apply pressure and take the betting lead.`;
+  if(act==='call'){
+    if(bb) return `Defend by flat-calling from the big blind (${sl}). You're getting a price and closing the action, so call wide vs a single raise. Tighten up vs multiple players or large sizings.`;
+    if(isShort()) return `Calling hand (${sl}). Strong enough to call off / call a jam, but at this depth prefer being the one applying pressure when you can.`;
+    return `Flat-call (${sl}). Playable but not a clear raise from ${pos} — in MTTs lean toward raise-or-fold; only flat with a plan and position.`;
+  }
+  if(act==='shove'){
+    if(bb && !isShort()) return `3-bet from the big blind (${sl}). Re-raise for value or as a pressure play vs the opener. Strong enough to get it in if 4-bet by most ranges.`;
+    if(bb && isShort()) return `Re-jam over the open (${sl}). Move all-in — too strong to fold, and shoving maximizes fold equity + avoids tough postflop spots short.`;
+    if(isShort()) return `Open-jam all-in from ${pos} (${sl}). This is a push/fold spot — jamming realizes your equity and pressures the blinds. Raising small just commits you anyway.`;
+    return `3-bet from ${pos} (${sl}). Re-raise for value (or as a bluff vs late opens). Premium enough to play a big pot.`;
+  }
+  if(act==='mixed')
+    return bb
+      ? `Mixed defense from the big blind (${sl}). Take it sometimes (call/3bet), fold sometimes. Lean toward defending vs late-position opens and small sizings; fold more vs early position.`
+      : `Mixed from ${pos} (${sl}). A borderline hand — play it part of the time. Lean toward ${isShort()?'jamming':'raising'} vs weak/passive tables and late position; fold vs early-position aggression.`;
+  return '';
+}
+
+const guideEl=document.getElementById('guide');
+function selectHand(hand,el){
+  state.selected=hand;
+  const act=el.dataset.act||'fold';
+  const colorVar={raise:'--raise',shove:'--shove',call:'--call',mixed:'--mixed',fold:'--fold'}[act];
+  guideEl.innerHTML=
+    `<div class="gh">
+       <span class="hand">${hand}</span>
+       <span class="badge" style="background:var(${colorVar})">${actionLabel(act)}</span>
+       <span class="ctx">${state.pos} &middot; ${STACK_LABEL[state.stack]}</span>
+     </div>
+     <p class="gtext">${guidanceText(hand,act)}</p>`;
+  recolor();
+}
+
+/* ---------- tabs ---------- */
+function buildTabs(containerId, items, key, labelFn){
+  const cont=document.getElementById(containerId);
+  items.forEach(it=>{
+    const b=document.createElement('div');
+    b.className='tab'+(state[key]===it?' active':'');
+    b.textContent=labelFn?labelFn(it):it;
+    b.addEventListener('click',()=>{
+      state[key]=it;
+      [...cont.children].forEach(c=>c.classList.remove('active'));
+      b.classList.add('active');
+      recolor();
+      if(state.selected){ const cell=cells.find(c=>c.dataset.hand===state.selected); if(cell) selectHand(state.selected,cell); }
+    });
+    cont.appendChild(b);
+  });
+}
+buildTabs('posTabs',POSITIONS,'pos');
+buildTabs('stackTabs',STACKS,'stack',s=>STACK_LABEL[s]);
+
+recolor();
+</script>
+</body>
+</html>
